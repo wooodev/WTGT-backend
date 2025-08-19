@@ -6,6 +6,7 @@ import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.Map;
 
+import com.swyp.catsgotogedog.content.repository.ContentRepository;
 import org.springframework.batch.item.ItemProcessor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
@@ -33,6 +34,8 @@ public class AreaBasedListItemProcessor implements ItemProcessor<Item, Content> 
 	// "법정동시도-법정동시군구" -> {옛 sido_code, 옛 sigungu_code}
 	private volatile Map<String, int[]> regionMapping;
 
+	private final ContentRepository contentRepository;
+
 	@Override
 	public Content process(Item item) throws Exception {
 		if (item == null) {
@@ -47,6 +50,11 @@ public class AreaBasedListItemProcessor implements ItemProcessor<Item, Content> 
 		try {
 			int zipCode = encodeZipCode(item.zipcode());
 			int[] region = resolveRegion(item, zipCode);
+
+			int contentId = Integer.parseInt(item.contentid());
+			String existingOverview = contentRepository.findById(contentId)
+					.map(Content::getOverview)
+					.orElse(null);
 
 			Content content = Content.builder()
 					.contentId(Integer.parseInt(item.contentid()))
@@ -67,6 +75,7 @@ public class AreaBasedListItemProcessor implements ItemProcessor<Item, Content> 
 					.copyright(item.cpyrhtDivCd())
 					.createdAt(LocalDateTime.now())
 					.modifiedAt(parseLocalDateTime(item.modifiedtime()))
+					.overview(existingOverview)
 					.build();
 			return content;
 		}catch (Exception e) {

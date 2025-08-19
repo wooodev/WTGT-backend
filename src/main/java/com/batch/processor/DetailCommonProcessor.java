@@ -1,5 +1,6 @@
 package com.batch.processor;
 
+import com.batch.exception.TourApiException;
 import org.springframework.batch.item.ItemProcessor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -40,7 +41,6 @@ public class DetailCommonProcessor implements ItemProcessor<Content, Content> {
 						.queryParam("MobileApp", "Catsgotogedog")
 						.queryParam("_type", "json")
 						.queryParam("contentId", content.getContentId())
-						.queryParam("overviewYN", "Y")
 						.build(serviceKey))
 				.retrieve()
 				.body(DetailCommonResponse.class);
@@ -54,6 +54,12 @@ public class DetailCommonProcessor implements ItemProcessor<Content, Content> {
 			if (overview == null || overview.isEmpty()) log.warn("{} ({}), 설명 정보가 없어 스킵됩니다.", content.getTitle(), content.getContentId());
 			content.setOverview(overview);
 		}
+
+		// 응답 형태가 예상과 다르면 원인을 담아 실패 처리
+		if (response == null || response.response() == null) {
+			throw new TourApiException("detailCommon2 비정상 응답 - contentId: " + content.getContentId());
+		}
+
 		return content;
 	}
 }

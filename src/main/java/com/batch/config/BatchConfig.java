@@ -64,7 +64,7 @@ public class BatchConfig {
 	// Reader
 	private final JpaPagingItemReader<Content> detailImageContentReader;
 	private final AreaBasedListApiReader contentReader;
-	private final JpaPagingItemReader<Content> detailCommonItemReader;
+	private final JpaCursorItemReader<Content> detailCommonItemReader;
 	private final JpaPagingItemReader<Content> detailPetTourItemReader;
 	private final JpaPagingItemReader<Content> detailInfoItemReader;
 	private final JpaCursorItemReader<Content> sightsInformationItemReader;
