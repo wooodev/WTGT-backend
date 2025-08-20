@@ -62,7 +62,7 @@ public class BatchConfig {
 	private final CustomSkipListener customSkipListener;
 
 	// Reader
-	private final JpaPagingItemReader<Content> detailImageContentReader;
+	private final JpaCursorItemReader<Content> detailImageContentReader;
 	private final AreaBasedListApiReader contentReader;
 	private final JpaCursorItemReader<Content> detailCommonItemReader;
 	private final JpaPagingItemReader<Content> detailPetTourItemReader;
