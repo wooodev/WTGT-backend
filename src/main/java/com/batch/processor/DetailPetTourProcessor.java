@@ -7,9 +7,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-import com.batch.dto.DetailImageResponse;
+import com.batch.config.FetchCheckStep;
 import com.batch.dto.DetailPetTourResponse;
+import com.batch.exception.TourApiException;
 import com.swyp.catsgotogedog.content.domain.entity.Content;
+import com.swyp.catsgotogedog.content.domain.entity.batch.check.ContentFetchCheck;
+import com.swyp.catsgotogedog.content.repository.ContentFetchCheckRepository;
 import com.swyp.catsgotogedog.pet.domain.entity.PetGuide;
 
 import lombok.extern.slf4j.Slf4j;
@@ -20,16 +23,19 @@ public class DetailPetTourProcessor implements ItemProcessor<Content, PetGuide> 
 
 	private final RestClient restClient;
 	private final String serviceKey;
+	private final ContentFetchCheckRepository contentFetchCheckRepository;
 
 	public DetailPetTourProcessor(
 			RestClient.Builder restClientBuilder,
 			@Value("${tour.api.base-url}") String baseUrl,
-			@Value("${tour.api.service-key}") String serviceKey
+			@Value("${tour.api.service-key}") String serviceKey,
+			ContentFetchCheckRepository contentFetchCheckRepository
 	) {
 		this.restClient = restClientBuilder
 				.baseUrl(baseUrl)
 				.build();
 		this.serviceKey = serviceKey;
+		this.contentFetchCheckRepository = contentFetchCheckRepository;
 	}
 
 	@Override
@@ -49,19 +55,30 @@ public class DetailPetTourProcessor implements ItemProcessor<Content, PetGuide> 
 				.retrieve()
 				.body(DetailPetTourResponse.class);
 
-		DetailPetTourResponse.Response bodyResponse = (response != null) ? response.response() : null;
-		DetailPetTourResponse.Body body = (bodyResponse != null) ? bodyResponse.body() : null;
+		// 응답 형태가 이상하거나 resultCode가 0000이 아니면 오류로 처리 (확인 기록을 남기지 않음)
+		if (response == null || response.response() == null || response.response().header() == null
+				|| !"0000".equals(response.response().header().resultCode())) {
+			throw new TourApiException("detailPetTour2 비정상 응답 - contentId: " + content.getContentId());
+		}
+
+		DetailPetTourResponse.Body body = response.response().body();
 		DetailPetTourResponse.Items items = (body != null) ? body.items() : null;
 
-		if (response == null || response.response().body().items() == null || response.response().body().items().item() == null) {
-			log.info("{} ({}), 반려동물 이용 가이드 정보가 없어 스킵됩니다.", content.getTitle(), content.getContentId());
+		// 정상 응답인데 반려동물 정보가 없으면 기록하고 RECHECK_DAYS 동안 다시 조회하지 않음
+		if (items == null || items.item() == null || items.item().isEmpty()) {
+			log.info("{} ({}), 반려동물 이용 가이드 정보가 없어 {}일 뒤 다시 확인합니다.",
+					content.getTitle(), content.getContentId(), FetchCheckStep.RECHECK_DAYS);
+			saveFetchCheck(content);
 			return null;
 		}
 
-		DetailPetTourResponse.Item item = response.response().body().items().item().get(0);
+		DetailPetTourResponse.Item item = items.item().get(0);
 
-		if("불가능".equals(item.acmpyPsblCpam())) {
-			log.info("{} ({}) 반려동물 동반 불가능하여 스킵", content.getTitle(), content.getContentId());
+		// 반려동물 동반 불가 장소도 저장하지 않으므로 기록해서 매일 다시 조회하지 않게 함
+		if ("불가능".equals(item.acmpyPsblCpam())) {
+			log.info("{} ({}) 반려동물 동반 불가능하여 스킵, {}일 뒤 다시 확인합니다.",
+					content.getTitle(), content.getContentId(), FetchCheckStep.RECHECK_DAYS);
+			saveFetchCheck(content);
 			return null;
 		}
 
@@ -77,5 +94,10 @@ public class DetailPetTourProcessor implements ItemProcessor<Content, PetGuide> 
 				.withPet(item.acmpyTypeCd()) // 동반 가능 구역
 				.rentItem(item.relaRntlPrdlst()) // 대여가능 품목
 				.build();
+	}
+
+	private void saveFetchCheck(Content content) {
+		contentFetchCheckRepository.save(
+				ContentFetchCheck.noData(content.getContentId(), FetchCheckStep.PET_GUIDE, FetchCheckStep.RECHECK_DAYS));
 	}
 }
