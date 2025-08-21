@@ -58,6 +58,8 @@ jobs:
     runs-on: ubuntu-22.04 # AWS Server version
     environment: Develop
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download build artifact
         uses: actions/download-artifact@v4
         with:
@@ -78,7 +80,7 @@ jobs:
           host: ${{ secrets.AWS_SERVER_IP }}
           username: ${{ secrets.AWS_SERVER_USER }}
           key: ${{ secrets.AWS_SSH_PRIVATE_KEY }}
-          source: "*-SNAPSHOT.jar"
+          source: "*-SNAPSHOT.jar,scripts/restart.sh"
           target: ${{ secrets.AWS_SERVER_PATH }}
           debug: true
 
@@ -90,19 +92,7 @@ jobs:
           key: ${{ secrets.AWS_SSH_PRIVATE_KEY }}
           script: |
             cd ${{ secrets.AWS_SERVER_PATH }}
-            # 실행 중인 애플리케이션 중지 및 중지 실패 시 action 중단 방지
-            if [ -f pid.file ]; then
-              kill $(cat pid.file) || true
-              rm pid.file
-              sleep 5
-            fi
-
-            # 서버의 .env를 환경변수로 불러오기
-            set -a && source ~/.env && set +a
-
-            # 새 애플리케이션 실행 - 일단 임시로 와일드 카드 사용
-            nohup java -jar -Dspring.profiles.active=dev *-SNAPSHOT.jar > /dev/null 2>&1 & echo $! > pid.file
-            echo "Development server deploy done."
+            bash scripts/restart.sh dev 8080
 
   # product
   deploy_prod:
@@ -111,6 +101,8 @@ jobs:
     runs-on: ubuntu-24.04
     environment: Product
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download build artifact
         uses: actions/download-artifact@v4
         with:
@@ -122,7 +114,7 @@ jobs:
           host: ${{ secrets.AWS_SERVER_IP }}
           username: ${{ secrets.AWS_SERVER_USER }}
           key: ${{ secrets.AWS_SSH_PRIVATE_KEY }}
-          source: "*-SNAPSHOT.jar"
+          source: "*-SNAPSHOT.jar,scripts/restart.sh"
           target: ${{ secrets.AWS_SERVER_PATH }}
 
       - name: Deploy application
@@ -133,14 +125,4 @@ jobs:
           key: ${{ secrets.AWS_SSH_PRIVATE_KEY }}
           script: |
             cd ${{ secrets.AWS_SERVER_PATH }}
-            chmod -R 755 log
-            # 실행 중인 애플리케이션 중지 및 중지 실패 시 action 중단 방지
-            if [ -f pid.file ]; then
-              kill $(cat pid.file) || true
-              rm pid.file
-              sleep 5
-            fi
-
-            # 새 애플리케이션 실행 - 일단 임시로 와일드 카드 사용
-            nohup java -jar -Dspring.profiles.active=prod *-SNAPSHOT.jar > /dev/null 2>&1 & echo $! > pid.file
-            echo "Production server deploy done."
+            bash scripts/restart.sh dev 8081
