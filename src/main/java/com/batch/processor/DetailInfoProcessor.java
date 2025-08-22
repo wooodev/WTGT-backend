@@ -11,15 +11,20 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import com.batch.config.FetchCheckStep;
 import com.batch.dto.DetailInfoApiResponse;
 import com.batch.dto.DetailInfoProcessResult;
+import com.batch.exception.TourApiException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swyp.catsgotogedog.content.domain.entity.Content;
+import com.swyp.catsgotogedog.content.domain.entity.batch.check.ContentFetchCheck;
 import com.swyp.catsgotogedog.content.domain.entity.batch.recur.RecurInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.recur.RecurInformationRoom;
 import com.swyp.catsgotogedog.content.domain.entity.batch.recur.RecurInformationRoomImage;
+import com.swyp.catsgotogedog.content.repository.ContentFetchCheckRepository;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -29,17 +34,22 @@ public class DetailInfoProcessor implements ItemProcessor<Content, DetailInfoPro
 
 	private final RestClient restClient;
 	private final String serviceKey;
-	private final ObjectMapper objectMapper = new ObjectMapper();
+	// 오류 응답({"resultCode":"10", ...})처럼 형태가 다른 응답도 읽어서 아래 resultCode 확인으로 넘기기 위해 모르는 필드는 무시
+	private final ObjectMapper objectMapper = new ObjectMapper()
+			.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+	private final ContentFetchCheckRepository contentFetchCheckRepository;
 
 	public DetailInfoProcessor(
 			RestClient.Builder restClientBuilder,
 			@Value("${tour.api.base-url}") String baseUrl,
-			@Value("${tour.api.service-key}") String serviceKey
+			@Value("${tour.api.service-key}") String serviceKey,
+			ContentFetchCheckRepository contentFetchCheckRepository
 	) {
 		this.restClient = restClientBuilder
 				.baseUrl(baseUrl)
 				.build();
 		this.serviceKey = serviceKey;
+		this.contentFetchCheckRepository = contentFetchCheckRepository;
 	}
 
 	@Override
@@ -60,20 +70,21 @@ public class DetailInfoProcessor implements ItemProcessor<Content, DetailInfoPro
 				// .body(DetailInfoApiResponse.class);
 				.toEntity(String.class);
 
-		log.info("status :: {} ", responseEntity.getStatusCode());
-		log.info("body :: {} ", responseEntity.getBody());
+		log.debug("status :: {} ", responseEntity.getStatusCode());
+		log.debug("body :: {} ", responseEntity.getBody());
 
 		DetailInfoApiResponse response = objectMapper.readValue(responseEntity.getBody(), DetailInfoApiResponse.class);
 
-		if(response == null || response.response() == null || response.response().body() == null) {
-			log.warn("{} ({}), 장소의 반복 정보가 없어 스킵됩니다.", content.getTitle(), content.getContentId());
-			return new DetailInfoProcessResult(null, null);
+		// 응답 형태가 이상하거나 resultCode가 0000이 아니면 오류로 처리 (확인 기록을 남기지 않음)
+		if(response == null || response.response() == null || response.response().header() == null
+				|| !"0000".equals(response.response().header().resultCode())) {
+			throw new TourApiException("detailInfo2 비정상 응답 - contentId: " + content.getContentId());
 		}
 
-		JsonNode itemsNode = response.response().body().items();
+		// 정상 응답인데 반복 정보가 없으면 기록하고 RECHECK_DAYS 동안 다시 조회하지 않음
+		JsonNode itemsNode = (response.response().body() != null) ? response.response().body().items() : null;
 		if(itemsNode == null || itemsNode.isEmpty()) {
-			log.warn("{} ({}), ItemsNode 정보가 없어 스킵됩니다.", content.getTitle(), content.getContentId());
-			return new DetailInfoProcessResult(null, null);
+			return noData(content);
 		}
 
 		// 숙박
@@ -82,8 +93,7 @@ public class DetailInfoProcessor implements ItemProcessor<Content, DetailInfoPro
 			DetailInfoApiResponse.Items<DetailInfoApiResponse.RoomItem> items = objectMapper.convertValue(itemsNode, new TypeReference<>() {});
 
 			if(items == null || items.item() == null || items.item().isEmpty()) {
-				log.warn("{} ({}), 장소의 숙소 반복 정보가 없어 스킵됩니다.", content.getTitle(), content.getContentId());
-				return new DetailInfoProcessResult(null, null);
+				return noData(content);
 			}
 
 			List<RecurInformationRoom> rooms = items.item().stream().map(dto -> {
@@ -127,7 +137,7 @@ public class DetailInfoProcessor implements ItemProcessor<Content, DetailInfoPro
 			log.info("{} ({}), 일반 반복 정보 데이터 삽입 준비중", content.getTitle(), content.getContentId());
 			DetailInfoApiResponse.Items<DetailInfoApiResponse.GeneralItem> items = objectMapper.convertValue(itemsNode, new TypeReference<>() {});
 			if(items == null || items.item() == null || items.item().isEmpty()) {
-				return new DetailInfoProcessResult(null, null);
+				return noData(content);
 			}
 			List<RecurInformation> infos = items.item().stream()
 					.map(dto -> RecurInformation.builder()
@@ -138,6 +148,15 @@ public class DetailInfoProcessor implements ItemProcessor<Content, DetailInfoPro
 					).collect(Collectors.toList());
 			return new DetailInfoProcessResult(infos, null);
 		}
+	}
+
+	// 반복 정보가 없는 장소: 확인 기록을 남기고 null 반환 (저장할 것 없음 → 필터)
+	private DetailInfoProcessResult noData(Content content) {
+		log.info("{} ({}), 장소의 반복 정보가 없어 {}일 뒤 다시 확인합니다.",
+				content.getTitle(), content.getContentId(), FetchCheckStep.RECHECK_DAYS);
+		contentFetchCheckRepository.save(
+				ContentFetchCheck.noData(content.getContentId(), FetchCheckStep.DETAIL_INFO, FetchCheckStep.RECHECK_DAYS));
+		return null;
 	}
 
 	private void addRoomImageIfPresent(RecurInformationRoom room, String url, String alt, String copyright) {
