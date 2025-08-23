@@ -14,16 +14,21 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import com.batch.config.FetchCheckStep;
 import com.batch.dto.DetailIntroProcessResult;
 import com.batch.dto.DetailIntroResponse;
+import com.batch.exception.TourApiException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.swyp.catsgotogedog.content.domain.entity.Content;
+import com.swyp.catsgotogedog.content.domain.entity.batch.check.ContentFetchCheck;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.FestivalInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.LodgeInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.RestaurantInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.SightsInformation;
+import com.swyp.catsgotogedog.content.repository.ContentFetchCheckRepository;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -33,17 +38,22 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 
 	private final RestClient restClient;
 	private final String serviceKey;
-	private final ObjectMapper objectMapper = new ObjectMapper();
+	// 오류 응답({"resultCode":"10", ...})처럼 형태가 다른 응답도 읽어서 아래 resultCode 확인으로 넘기기 위해 모르는 필드는 무시
+	private final ObjectMapper objectMapper = new ObjectMapper()
+			.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+	private final ContentFetchCheckRepository contentFetchCheckRepository;
 
 	public DetailIntroProcessor(
 			RestClient.Builder restClientBuilder,
 			@Value("${tour.api.base-url}") String baseUrl,
-			@Value("${tour.api.service-key}") String serviceKey
+			@Value("${tour.api.service-key}") String serviceKey,
+			ContentFetchCheckRepository contentFetchCheckRepository
 	) {
 		this.restClient = restClientBuilder
 				.baseUrl(baseUrl)
 				.build();
 		this.serviceKey = serviceKey;
+		this.contentFetchCheckRepository = contentFetchCheckRepository;
 	}
 
 	@Override
@@ -66,25 +76,27 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 				.retrieve()
 				.toEntity(String.class);
 
+		// 일일 한도 초과가 HTTP 200으로 오는 경우: "정보 없음"으로 넘기지 않고 Step을 멈춤
 		if(responseEntity.getBody() != null && responseEntity.getBody().contains("LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR")) {
-			log.warn("DetailIntroProcessor API 호출 한도 도달. 아이템 스킵");
-			return null;
+			throw new TourApiException("detailIntro2 일일 호출 한도 초과 - contentId: " + content.getContentId());
 		}
 
 		DetailIntroResponse response = objectMapper.readValue(responseEntity.getBody(), DetailIntroResponse.class);
 
-		if(response == null || response.response() == null || response.response().body() == null) {
-			log.warn("{} ({}), 장소의 소개 정보가 없어 스킵됩니다.", content.getTitle(), content.getContentId());
-			return null;
+		// 응답 형태가 이상하거나 resultCode가 0000이 아니면 오류로 처리 (확인 기록을 남기지 않음)
+		if(response == null || response.response() == null || response.response().header() == null
+				|| !"0000".equals(response.response().header().resultCode())) {
+			throw new TourApiException("detailIntro2 비정상 응답 - contentId: " + content.getContentId());
 		}
 
-		JsonNode itemsNode = response.response().body().items().get("item");
+		// 정상 응답인데 소개 정보가 없으면 기록하고 RECHECK_DAYS 동안 다시 조회하지 않음
+		JsonNode bodyItems = (response.response().body() != null) ? response.response().body().items() : null;
+		JsonNode itemsNode = (bodyItems != null) ? bodyItems.get("item") : null;
 		if(itemsNode == null || itemsNode.isEmpty()) {
-			log.warn("{} ({}), ItemsNode 정보가 없어 스킵됩니다.", content.getTitle(), content.getContentId());
-			return null;
+			return noData(content);
 		}
 
-		log.info("itemsNode :: {}",  itemsNode);
+		log.debug("itemsNode :: {}",  itemsNode);
 
 		switch (content.getContentTypeId()) {
 			case 12 -> {
@@ -248,6 +260,16 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 			}
 
 		}
+		return null;
+	}
+
+
+	// 소개 정보가 없는 장소: 확인 기록을 남기고 null 반환 (저장할 것 없음 → 필터)
+	private DetailIntroProcessResult noData(Content content) {
+		log.info("{} ({}), 장소의 소개 정보가 없어 {}일 뒤 다시 확인합니다.",
+				content.getTitle(), content.getContentId(), FetchCheckStep.RECHECK_DAYS);
+		contentFetchCheckRepository.save(
+				ContentFetchCheck.noData(content.getContentId(), FetchCheckStep.DETAIL_INTRO, FetchCheckStep.RECHECK_DAYS));
 		return null;
 	}
 
