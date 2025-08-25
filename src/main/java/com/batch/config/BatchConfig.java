@@ -23,6 +23,7 @@ import com.batch.exception.TourApiException;
 import com.batch.dto.AreaBasedListResponse;
 import com.batch.dto.DetailInfoProcessResult;
 import com.batch.dto.DetailIntroProcessResult;
+import com.batch.listener.ContentSyncStepListener;
 import com.batch.listener.CustomJobExecutionListener;
 import com.batch.listener.CustomSkipListener;
 import com.batch.listener.CustomStepExecutionListener;
@@ -60,6 +61,7 @@ public class BatchConfig {
 	private final CustomJobExecutionListener customJobExecutionListener;
 	private final CustomStepExecutionListener customStepExecutionListener;
 	private final CustomSkipListener customSkipListener;
+	private final ContentSyncStepListener contentSyncStepListener;
 
 	// Reader
 	private final JpaCursorItemReader<Content> detailImageContentReader;
@@ -119,6 +121,7 @@ public class BatchConfig {
 				.reader(contentReader)
 				.processor(contentProcessor)
 				.writer(itemWriterConfig.step1ContentWriter(entityManagerFactory))
+				.listener(contentSyncStepListener)
 				.listener(customStepExecutionListener)
 				.faultTolerant()
 				.skipLimit(2000)
