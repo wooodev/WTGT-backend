@@ -50,6 +50,7 @@ public class ContentService {
     private final RestaurantInformationRepository restaurantInformationRepository;
     private final SightsInformationRepository sightsInformationRepository;
     private final FestivalInformationRepository festivalInformationRepository;
+    private final CultureInformationRepository cultureInformationRepository;
 
     private final ContentSearchService contentSearchService;
 
@@ -74,7 +75,7 @@ public class ContentService {
     }
 
     public PlaceDetailResponse getPlaceDetail(int contentId, String userId){
-        
+
         Content content = contentRepository.findByContentId(contentId);
 
         int contentTypeId = content.getContentTypeId();
@@ -252,10 +253,10 @@ public class ContentService {
 
         LastViewHistoryId id = new LastViewHistoryId(userId, contentId);
         LastViewHistory lastViewHistory = lastViewHistoryRepository.findById(id)
-            .orElse(LastViewHistory.builder()
-                .user(user)
-                .content(content)
-                .build());
+                .orElse(LastViewHistory.builder()
+                        .user(user)
+                        .content(content)
+                        .build());
 
         lastViewHistory.setLastViewedAt(now());
 
@@ -264,17 +265,17 @@ public class ContentService {
 
     private User validateUser(String userId) {
         return userRepository.findById(Integer.parseInt(userId))
-            .orElseThrow(() -> new CatsgotogedogException(ErrorCode.MEMBER_NOT_FOUND));
+                .orElseThrow(() -> new CatsgotogedogException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
     private User validateUser(int userId) {
         return userRepository.findById(userId)
-            .orElseThrow(() -> new CatsgotogedogException(ErrorCode.MEMBER_NOT_FOUND));
+                .orElseThrow(() -> new CatsgotogedogException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
     private Content validateContent(int contentId) {
         return contentRepository.findById(contentId)
-            .orElseThrow(() -> new CatsgotogedogException(ErrorCode.CONTENT_NOT_FOUND));
+                .orElseThrow(() -> new CatsgotogedogException(ErrorCode.CONTENT_NOT_FOUND));
     }
 
     private Map<String, Object> getAdditionalInfo(int contentId, int contentTypeId) {
@@ -283,6 +284,7 @@ public class ContentService {
             case 32 -> getLodgeInfo(contentId);
             case 39 -> getRestaurantInfo(contentId);
             case 12 -> getSightsInfo(contentId);
+            case 14 -> getCultureInfo(contentId);
             default -> Map.of();
         };
     }
@@ -411,6 +413,33 @@ public class ContentService {
         m.put("heritage1", e.getHeritage1());
         m.put("heritage2", e.getHeritage2());
         m.put("heritage3", e.getHeritage3());
+
+        return m;
+    }
+
+    private Map<String, Object> getCultureInfo(int contentId) {
+        var e = cultureInformationRepository.findByContent_ContentId(contentId);
+
+        if (e == null) return Map.of("type", "CULTURE");
+
+        var m = new HashMap<String, Object>();
+
+        m.put("type", "CULTURE");
+        m.put("cultureId", e.getCultureId());
+        m.put("contentTypeId", e.getContentTypeId());
+        m.put("scale", e.getScale());
+        m.put("useFee", e.getUseFee());
+        m.put("discountInfo", e.getDiscountInfo());
+        m.put("spendTime", e.getSpendTime());
+        m.put("parkingFee", e.getParkingFee());
+        m.put("infoCenter", e.getInfoCenter());
+        m.put("accomCount", e.getAccomCount());
+        m.put("useTime", e.getUseTime());
+        m.put("restDate", e.getRestDate());
+        m.put("parking", e.getParking());
+        m.put("chkBabyCarriage", e.getChkBabyCarriage());
+        m.put("chkPet", e.getChkPet());
+        m.put("chkCreditcard", e.getChkCreditcard());
 
         return m;
     }

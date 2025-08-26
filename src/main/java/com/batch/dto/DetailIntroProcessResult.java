@@ -2,6 +2,7 @@ package com.batch.dto;
 
 import java.util.List;
 
+import com.swyp.catsgotogedog.content.domain.entity.batch.information.CultureInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.FestivalInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.LodgeInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.RestaurantInformation;
@@ -17,5 +18,6 @@ public class DetailIntroProcessResult {
 	private final List<LodgeInformation> lodgeInfoList;
 	private final List<RestaurantInformation> restaurantInfoList;
 	private final List<FestivalInformation> festivalInformationList;
+	private final List<CultureInformation> cultureInfoList;
 
 }

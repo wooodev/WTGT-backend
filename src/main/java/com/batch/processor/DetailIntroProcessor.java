@@ -28,6 +28,7 @@ import com.swyp.catsgotogedog.content.domain.entity.batch.information.FestivalIn
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.LodgeInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.RestaurantInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.SightsInformation;
+import com.swyp.catsgotogedog.content.domain.entity.batch.information.CultureInformation;
 import com.swyp.catsgotogedog.content.repository.ContentFetchCheckRepository;
 
 import lombok.extern.slf4j.Slf4j;
@@ -132,7 +133,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 						)
 						.collect(Collectors.toList());
 				log.info("infos :: {}",  infos);
-				return new DetailIntroProcessResult(infos, null, null, null);
+				return new DetailIntroProcessResult(infos, null, null, null, null);
 			}
 
 			case 15 -> {
@@ -170,7 +171,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, null, null, infos);
+				return new DetailIntroProcessResult(null, null, null, infos, null);
 			}
 
 			case 32 -> {
@@ -221,7 +222,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, infos, null, null);
+				return new DetailIntroProcessResult(null, infos, null, null, null);
 			}
 
 			case 39 -> {
@@ -256,7 +257,37 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, null, infos, null);
+				return new DetailIntroProcessResult(null, null, infos, null, null);
+			}
+
+			case 14 -> {
+				log.info("{} ({}), 문화시설 소개 정보 데이터 삽입 준비중", content.getTitle(), content.getContentId());
+				List<DetailIntroResponse.CultureItem> cultureItems = objectMapper.convertValue(
+						itemsNode,
+						new TypeReference<List<DetailIntroResponse.CultureItem>>() {}
+				);
+
+				List<CultureInformation> infos = cultureItems.stream()
+						.map(dto -> CultureInformation.builder()
+								.content(content)
+								.contentTypeId(content.getContentTypeId())
+								.scale(blankToNull(dto.scale()))
+								.useFee(blankToNull(dto.usefee()))
+								.discountInfo(blankToNull(dto.discountinfo()))
+								.spendTime(blankToNull(dto.spendtime()))
+								.parkingFee(blankToNull(dto.parkingfee()))
+								.infoCenter(blankToNull(dto.infocenterculture()))
+								.accomCount(blankToNull(dto.accomcountculture()))
+								.useTime(blankToNull(dto.usetimeculture()))
+								.restDate(blankToNull(dto.restdateculture()))
+								.parking(blankToNull(dto.parkingculture()))
+								.chkBabyCarriage(blankToNull(dto.chkbabycarriageculture()))
+								.chkPet(blankToNull(dto.chkpetculture()))
+								.chkCreditcard(blankToNull(dto.chkcreditcardculture()))
+								.build()
+						)
+						.collect(Collectors.toList());
+				return new DetailIntroProcessResult(null, null, null, null, infos);
 			}
 
 		}
@@ -289,6 +320,11 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 		} catch (DateTimeParseException e) {
 			return null;
 		}
+	}
+
+	// API는 값이 없으면 빈 문자열("")을 주므로 DB에는 null로 저장
+	private String blankToNull(String value) {
+		return (value == null || value.isBlank()) ? null : value;
 	}
 
 	private int parseAccom(String accom) {
