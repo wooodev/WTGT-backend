@@ -86,4 +86,17 @@ public record DetailIntroResponse(Response response){
 			String chkbabycarriageculture,	String chkpetculture,
 			String chkcreditcardculture
 	) {}
+
+	// 레포츠(28)
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record LeportsItem(
+			String contentid,	String contenttypeid,
+			String openperiod,	String reservation,
+			String infocenterleports,	String scaleleports,
+			String accomcountleports,	String restdateleports,
+			String usetimeleports,	String usefeeleports,
+			String expagerangeleports,	String parkingleports,
+			String parkingfeeleports,	String chkbabycarriageleports,
+			String chkpetleports,	String chkcreditcardleports
+	) {}
 }

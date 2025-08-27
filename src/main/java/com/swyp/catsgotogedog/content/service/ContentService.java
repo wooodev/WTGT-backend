@@ -51,6 +51,7 @@ public class ContentService {
     private final SightsInformationRepository sightsInformationRepository;
     private final FestivalInformationRepository festivalInformationRepository;
     private final CultureInformationRepository cultureInformationRepository;
+    private final LeportsInformationRepository leportsInformationRepository;
 
     private final ContentSearchService contentSearchService;
 
@@ -285,6 +286,7 @@ public class ContentService {
             case 39 -> getRestaurantInfo(contentId);
             case 12 -> getSightsInfo(contentId);
             case 14 -> getCultureInfo(contentId);
+            case 28 -> getLeportsInfo(contentId);
             default -> Map.of();
         };
     }
@@ -437,6 +439,34 @@ public class ContentService {
         m.put("useTime", e.getUseTime());
         m.put("restDate", e.getRestDate());
         m.put("parking", e.getParking());
+        m.put("chkBabyCarriage", e.getChkBabyCarriage());
+        m.put("chkPet", e.getChkPet());
+        m.put("chkCreditcard", e.getChkCreditcard());
+
+        return m;
+    }
+
+    private Map<String, Object> getLeportsInfo(int contentId) {
+        var e = leportsInformationRepository.findByContent_ContentId(contentId);
+
+        if (e == null) return Map.of("type", "LEPORTS");
+
+        var m = new HashMap<String, Object>();
+
+        m.put("type", "LEPORTS");
+        m.put("leportsId", e.getLeportsId());
+        m.put("contentTypeId", e.getContentTypeId());
+        m.put("openPeriod", e.getOpenPeriod());
+        m.put("reservation", e.getReservation());
+        m.put("infoCenter", e.getInfoCenter());
+        m.put("scale", e.getScale());
+        m.put("accomCount", e.getAccomCount());
+        m.put("restDate", e.getRestDate());
+        m.put("useTime", e.getUseTime());
+        m.put("useFee", e.getUseFee());
+        m.put("expAgeRange", e.getExpAgeRange());
+        m.put("parking", e.getParking());
+        m.put("parkingFee", e.getParkingFee());
         m.put("chkBabyCarriage", e.getChkBabyCarriage());
         m.put("chkPet", e.getChkPet());
         m.put("chkCreditcard", e.getChkCreditcard());

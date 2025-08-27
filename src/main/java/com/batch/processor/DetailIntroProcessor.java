@@ -28,6 +28,7 @@ import com.swyp.catsgotogedog.content.domain.entity.batch.information.FestivalIn
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.LodgeInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.RestaurantInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.SightsInformation;
+import com.swyp.catsgotogedog.content.domain.entity.batch.information.LeportsInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.CultureInformation;
 import com.swyp.catsgotogedog.content.repository.ContentFetchCheckRepository;
 
@@ -133,7 +134,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 						)
 						.collect(Collectors.toList());
 				log.info("infos :: {}",  infos);
-				return new DetailIntroProcessResult(infos, null, null, null, null);
+				return new DetailIntroProcessResult(infos, null, null, null, null, null);
 			}
 
 			case 15 -> {
@@ -171,7 +172,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, null, null, infos, null);
+				return new DetailIntroProcessResult(null, null, null, infos, null, null);
 			}
 
 			case 32 -> {
@@ -222,7 +223,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, infos, null, null, null);
+				return new DetailIntroProcessResult(null, infos, null, null, null, null);
 			}
 
 			case 39 -> {
@@ -257,7 +258,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, null, infos, null, null);
+				return new DetailIntroProcessResult(null, null, infos, null, null, null);
 			}
 
 			case 14 -> {
@@ -287,7 +288,38 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, null, null, null, infos);
+				return new DetailIntroProcessResult(null, null, null, null, infos, null);
+			}
+
+			case 28 -> {
+				log.info("{} ({}), 레포츠 소개 정보 데이터 삽입 준비중", content.getTitle(), content.getContentId());
+				List<DetailIntroResponse.LeportsItem> leportsItems = objectMapper.convertValue(
+						itemsNode,
+						new TypeReference<List<DetailIntroResponse.LeportsItem>>() {}
+				);
+
+				List<LeportsInformation> infos = leportsItems.stream()
+						.map(dto -> LeportsInformation.builder()
+								.content(content)
+								.contentTypeId(content.getContentTypeId())
+								.openPeriod(blankToNull(dto.openperiod()))
+								.reservation(blankToNull(dto.reservation()))
+								.infoCenter(blankToNull(dto.infocenterleports()))
+								.scale(blankToNull(dto.scaleleports()))
+								.accomCount(blankToNull(dto.accomcountleports()))
+								.restDate(blankToNull(dto.restdateleports()))
+								.useTime(blankToNull(dto.usetimeleports()))
+								.useFee(blankToNull(dto.usefeeleports()))
+								.expAgeRange(blankToNull(dto.expagerangeleports()))
+								.parking(blankToNull(dto.parkingleports()))
+								.parkingFee(blankToNull(dto.parkingfeeleports()))
+								.chkBabyCarriage(blankToNull(dto.chkbabycarriageleports()))
+								.chkPet(blankToNull(dto.chkpetleports()))
+								.chkCreditcard(blankToNull(dto.chkcreditcardleports()))
+								.build()
+						)
+						.collect(Collectors.toList());
+				return new DetailIntroProcessResult(null, null, null, null, null, infos);
 			}
 
 		}

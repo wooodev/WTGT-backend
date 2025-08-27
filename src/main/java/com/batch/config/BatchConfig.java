@@ -74,6 +74,7 @@ public class BatchConfig {
 	private final JpaCursorItemReader<Content> festivalInformationItemReader;
 	private final JpaCursorItemReader<Content> restaurantInformationItemReader;
 	private final JpaCursorItemReader<Content> cultureInformationItemReader;
+	private final JpaCursorItemReader<Content> leportsInformationItemReader;
 
 	// Writer
 	private final ItemWriterConfig itemWriterConfig;
@@ -111,6 +112,7 @@ public class BatchConfig {
 				.next(detailIntroRestaurantFetchStep())
 				.next(detailIntroFestivalFetchStep())
 				.next(detailIntroCultureFetchStep())
+				.next(detailIntroLeportsFetchStep())
 				.build();
 	}
 
@@ -349,6 +351,29 @@ public class BatchConfig {
 		return new StepBuilder("detailIntroCultureFetchStep", jobRepository)
 				.<Content, DetailIntroProcessResult>chunk(CHUNK_SIZE, transactionManager)
 				.reader(cultureInformationItemReader)
+				.processor(detailIntroProcessor)
+				.writer(detailIntroWriter)
+				.listener(customStepExecutionListener)
+				.faultTolerant()
+				.skipLimit(2000)
+				.skip(Exception.class)
+				.noSkip(TourApiException.class)
+				.noSkip(HttpClientErrorException.Unauthorized.class)
+				.noSkip(HttpClientErrorException.Forbidden.class)
+				.noSkip(HttpClientErrorException.TooManyRequests.class)
+				.retry(ResourceAccessException.class)
+				.retry(HttpClientErrorException.TooManyRequests.class)
+				.retryLimit(3)
+				.backOffPolicy(backOffPolicy())
+				.listener(customSkipListener)
+				.build();
+	}
+
+	@Bean
+	public Step detailIntroLeportsFetchStep() {
+		return new StepBuilder("detailIntroLeportsFetchStep", jobRepository)
+				.<Content, DetailIntroProcessResult>chunk(CHUNK_SIZE, transactionManager)
+				.reader(leportsInformationItemReader)
 				.processor(detailIntroProcessor)
 				.writer(detailIntroWriter)
 				.listener(customStepExecutionListener)
