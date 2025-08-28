@@ -7,6 +7,7 @@ import com.swyp.catsgotogedog.content.domain.entity.batch.information.FestivalIn
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.LeportsInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.LodgeInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.RestaurantInformation;
+import com.swyp.catsgotogedog.content.domain.entity.batch.information.ShoppingInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.SightsInformation;
 
 import lombok.Getter;
@@ -21,5 +22,6 @@ public class DetailIntroProcessResult {
 	private final List<FestivalInformation> festivalInformationList;
 	private final List<CultureInformation> cultureInfoList;
 	private final List<LeportsInformation> leportsInfoList;
+	private final List<ShoppingInformation> shoppingInfoList;
 
 }

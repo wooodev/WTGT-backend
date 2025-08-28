@@ -52,6 +52,7 @@ public class ContentService {
     private final FestivalInformationRepository festivalInformationRepository;
     private final CultureInformationRepository cultureInformationRepository;
     private final LeportsInformationRepository leportsInformationRepository;
+    private final ShoppingInformationRepository shoppingInformationRepository;
 
     private final ContentSearchService contentSearchService;
 
@@ -287,6 +288,7 @@ public class ContentService {
             case 12 -> getSightsInfo(contentId);
             case 14 -> getCultureInfo(contentId);
             case 28 -> getLeportsInfo(contentId);
+            case 38 -> getShoppingInfo(contentId);
             default -> Map.of();
         };
     }
@@ -467,6 +469,35 @@ public class ContentService {
         m.put("expAgeRange", e.getExpAgeRange());
         m.put("parking", e.getParking());
         m.put("parkingFee", e.getParkingFee());
+        m.put("chkBabyCarriage", e.getChkBabyCarriage());
+        m.put("chkPet", e.getChkPet());
+        m.put("chkCreditcard", e.getChkCreditcard());
+
+        return m;
+    }
+
+    private Map<String, Object> getShoppingInfo(int contentId) {
+        var e = shoppingInformationRepository.findByContent_ContentId(contentId);
+
+        if (e == null) return Map.of("type", "SHOPPING");
+
+        var m = new HashMap<String, Object>();
+
+        m.put("type", "SHOPPING");
+        m.put("shoppingId", e.getShoppingId());
+        m.put("contentTypeId", e.getContentTypeId());
+        m.put("saleItem", e.getSaleItem());
+        m.put("saleItemCost", e.getSaleItemCost());
+        m.put("fairDay", e.getFairDay());
+        m.put("openDate", e.getOpenDate());
+        m.put("shopGuide", e.getShopGuide());
+        m.put("cultureCenter", e.getCultureCenter());
+        m.put("restroom", e.getRestroom());
+        m.put("infoCenter", e.getInfoCenter());
+        m.put("scale", e.getScale());
+        m.put("restDate", e.getRestDate());
+        m.put("parking", e.getParking());
+        m.put("openTime", e.getOpenTime());
         m.put("chkBabyCarriage", e.getChkBabyCarriage());
         m.put("chkPet", e.getChkPet());
         m.put("chkCreditcard", e.getChkCreditcard());

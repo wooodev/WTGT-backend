@@ -46,7 +46,8 @@ public class AreaBasedListApiReader implements ItemReader<Item> {
 			String.valueOf(ContentTypeId.숙박.getContentTypeId()),
 			String.valueOf(ContentTypeId.음식점.getContentTypeId()),
 			String.valueOf(ContentTypeId.문화시설.getContentTypeId()),
-			String.valueOf(ContentTypeId.레포츠.getContentTypeId())
+			String.valueOf(ContentTypeId.레포츠.getContentTypeId()),
+			String.valueOf(ContentTypeId.쇼핑.getContentTypeId())
 	);
 
 	// 요청할 modifiedtime 목록. 전체 수집이면 null 한 개

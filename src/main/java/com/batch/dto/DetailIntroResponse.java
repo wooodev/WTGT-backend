@@ -99,4 +99,18 @@ public record DetailIntroResponse(Response response){
 			String parkingfeeleports,	String chkbabycarriageleports,
 			String chkpetleports,	String chkcreditcardleports
 	) {}
+
+	// 쇼핑(38)
+	@JsonIgnoreProperties(ignoreUnknown = true)
+	public record ShoppingItem(
+			String contentid,	String contenttypeid,
+			String saleitem,	String saleitemcost,
+			String fairday,	String opendateshopping,
+			String shopguide,	String culturecenter,
+			String restroom,	String infocentershopping,
+			String scaleshopping,	String restdateshopping,
+			String parkingshopping,	String opentime,
+			String chkbabycarriageshopping,	String chkpetshopping,
+			String chkcreditcardshopping
+	) {}
 }

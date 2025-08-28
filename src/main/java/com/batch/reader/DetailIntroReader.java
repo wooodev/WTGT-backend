@@ -125,4 +125,20 @@ public class DetailIntroReader {
 				.queryString(jpqlQuery)
 				.build();
 	}
+
+	@Bean
+	public JpaCursorItemReader<Content> shoppingInformationItemReader() {
+		String jpqlQuery =
+				"SELECT c "
+						+ "FROM Content c "
+						+ "WHERE c.contentTypeId = 38 "
+						+ "AND NOT EXISTS (SELECT 1 FROM ShoppingInformation sp WHERE sp.content = c) "
+						+ NOT_CHECKED
+						+ "ORDER BY c.contentId";
+		return new JpaCursorItemReaderBuilder<Content>()
+				.name("shoppingInformationItemReader")
+				.entityManagerFactory(entityManagerFactory)
+				.queryString(jpqlQuery)
+				.build();
+	}
 }

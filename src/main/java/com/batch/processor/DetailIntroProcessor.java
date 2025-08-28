@@ -28,6 +28,7 @@ import com.swyp.catsgotogedog.content.domain.entity.batch.information.FestivalIn
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.LodgeInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.RestaurantInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.SightsInformation;
+import com.swyp.catsgotogedog.content.domain.entity.batch.information.ShoppingInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.LeportsInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.CultureInformation;
 import com.swyp.catsgotogedog.content.repository.ContentFetchCheckRepository;
@@ -134,7 +135,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 						)
 						.collect(Collectors.toList());
 				log.info("infos :: {}",  infos);
-				return new DetailIntroProcessResult(infos, null, null, null, null, null);
+				return new DetailIntroProcessResult(infos, null, null, null, null, null, null);
 			}
 
 			case 15 -> {
@@ -172,7 +173,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, null, null, infos, null, null);
+				return new DetailIntroProcessResult(null, null, null, infos, null, null, null);
 			}
 
 			case 32 -> {
@@ -223,7 +224,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, infos, null, null, null, null);
+				return new DetailIntroProcessResult(null, infos, null, null, null, null, null);
 			}
 
 			case 39 -> {
@@ -258,7 +259,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, null, infos, null, null, null);
+				return new DetailIntroProcessResult(null, null, infos, null, null, null, null);
 			}
 
 			case 14 -> {
@@ -288,7 +289,7 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, null, null, null, infos, null);
+				return new DetailIntroProcessResult(null, null, null, null, infos, null, null);
 			}
 
 			case 28 -> {
@@ -319,7 +320,39 @@ public class DetailIntroProcessor implements ItemProcessor<Content, DetailIntroP
 								.build()
 						)
 						.collect(Collectors.toList());
-				return new DetailIntroProcessResult(null, null, null, null, null, infos);
+				return new DetailIntroProcessResult(null, null, null, null, null, infos, null);
+			}
+
+			case 38 -> {
+				log.info("{} ({}), 쇼핑 소개 정보 데이터 삽입 준비중", content.getTitle(), content.getContentId());
+				List<DetailIntroResponse.ShoppingItem> shoppingItems = objectMapper.convertValue(
+						itemsNode,
+						new TypeReference<List<DetailIntroResponse.ShoppingItem>>() {}
+				);
+
+				List<ShoppingInformation> infos = shoppingItems.stream()
+						.map(dto -> ShoppingInformation.builder()
+								.content(content)
+								.contentTypeId(content.getContentTypeId())
+								.saleItem(blankToNull(dto.saleitem()))
+								.saleItemCost(blankToNull(dto.saleitemcost()))
+								.fairDay(blankToNull(dto.fairday()))
+								.openDate(blankToNull(dto.opendateshopping()))
+								.shopGuide(blankToNull(dto.shopguide()))
+								.cultureCenter(blankToNull(dto.culturecenter()))
+								.restroom(blankToNull(dto.restroom()))
+								.infoCenter(blankToNull(dto.infocentershopping()))
+								.scale(blankToNull(dto.scaleshopping()))
+								.restDate(blankToNull(dto.restdateshopping()))
+								.parking(blankToNull(dto.parkingshopping()))
+								.openTime(blankToNull(dto.opentime()))
+								.chkBabyCarriage(blankToNull(dto.chkbabycarriageshopping()))
+								.chkPet(blankToNull(dto.chkpetshopping()))
+								.chkCreditcard(blankToNull(dto.chkcreditcardshopping()))
+								.build()
+						)
+						.collect(Collectors.toList());
+				return new DetailIntroProcessResult(null, null, null, null, null, null, infos);
 			}
 
 		}

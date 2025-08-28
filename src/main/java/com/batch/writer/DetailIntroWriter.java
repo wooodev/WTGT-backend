@@ -12,12 +12,14 @@ import com.swyp.catsgotogedog.content.domain.entity.batch.information.FestivalIn
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.LodgeInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.RestaurantInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.SightsInformation;
+import com.swyp.catsgotogedog.content.domain.entity.batch.information.ShoppingInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.LeportsInformation;
 import com.swyp.catsgotogedog.content.domain.entity.batch.information.CultureInformation;
 import com.swyp.catsgotogedog.content.repository.FestivalInformationRepository;
 import com.swyp.catsgotogedog.content.repository.LodgeInformationRepository;
 import com.swyp.catsgotogedog.content.repository.RestaurantInformationRepository;
 import com.swyp.catsgotogedog.content.repository.SightsInformationRepository;
+import com.swyp.catsgotogedog.content.repository.ShoppingInformationRepository;
 import com.swyp.catsgotogedog.content.repository.LeportsInformationRepository;
 import com.swyp.catsgotogedog.content.repository.CultureInformationRepository;
 
@@ -33,6 +35,7 @@ public class DetailIntroWriter implements ItemWriter<DetailIntroProcessResult> {
 	private final FestivalInformationRepository festivalInformationRepository;
 	private final CultureInformationRepository cultureInformationRepository;
 	private final LeportsInformationRepository leportsInformationRepository;
+	private final ShoppingInformationRepository shoppingInformationRepository;
 
 	@Override
 	public void write(Chunk<? extends DetailIntroProcessResult> chunk) throws Exception {
@@ -42,6 +45,7 @@ public class DetailIntroWriter implements ItemWriter<DetailIntroProcessResult> {
 		List<FestivalInformation> festivalToSave = new ArrayList<>();
 		List<CultureInformation> cultureToSave = new ArrayList<>();
 		List<LeportsInformation> leportsToSave = new ArrayList<>();
+		List<ShoppingInformation> shoppingToSave = new ArrayList<>();
 
 		for(DetailIntroProcessResult result : chunk.getItems()) {
 			if(result.getSightsInfoList() != null) sightsToSave.addAll(result.getSightsInfoList());
@@ -50,6 +54,7 @@ public class DetailIntroWriter implements ItemWriter<DetailIntroProcessResult> {
 			if(result.getFestivalInformationList() != null) festivalToSave.addAll(result.getFestivalInformationList());
 			if(result.getCultureInfoList() != null) cultureToSave.addAll(result.getCultureInfoList());
 			if(result.getLeportsInfoList() != null) leportsToSave.addAll(result.getLeportsInfoList());
+			if(result.getShoppingInfoList() != null) shoppingToSave.addAll(result.getShoppingInfoList());
 		}
 
 		if(!sightsToSave.isEmpty()) sightsInformationRepository.saveAll(sightsToSave);
@@ -58,6 +63,7 @@ public class DetailIntroWriter implements ItemWriter<DetailIntroProcessResult> {
 		if(!festivalToSave.isEmpty()) festivalInformationRepository.saveAll(festivalToSave);
 		if(!cultureToSave.isEmpty()) cultureInformationRepository.saveAll(cultureToSave);
 		if(!leportsToSave.isEmpty()) leportsInformationRepository.saveAll(leportsToSave);
+		if(!shoppingToSave.isEmpty()) shoppingInformationRepository.saveAll(shoppingToSave);
 
 	}
 }
