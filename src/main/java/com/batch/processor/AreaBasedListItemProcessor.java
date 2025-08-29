@@ -72,6 +72,8 @@ public class AreaBasedListItemProcessor implements ItemProcessor<Item, Content> 
 					.zipCode(zipCode)
 					.sigunguCode(region[1])
 					.sidoCode(region[0])
+					.ldongRegnCd(blankToNull(item.lDongRegnCd()))
+					.ldongSignguCd(blankToNull(item.lDongSignguCd()))
 					.copyright(item.cpyrhtDivCd())
 					.createdAt(LocalDateTime.now())
 					.modifiedAt(parseLocalDateTime(item.modifiedtime()))
@@ -144,6 +146,11 @@ public class AreaBasedListItemProcessor implements ItemProcessor<Item, Content> 
 			}
 		}
 		return mapping;
+	}
+
+	// API는 값이 없으면 빈 문자열("")을 주므로 DB에는 null로 저장
+	private String blankToNull(String value) {
+		return (value == null || value.isBlank()) ? null : value;
 	}
 
 	private LocalDateTime parseLocalDateTime(String dateStr) {
