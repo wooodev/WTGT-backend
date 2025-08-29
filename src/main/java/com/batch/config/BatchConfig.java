@@ -97,24 +97,30 @@ public class BatchConfig {
 
 
 	// 메인 JOB 컨텐츠 > 이미지 > 디테일
+	// API 일일 한도는 API마다 따로 계산되므로, 한 상세 단계가 한도에 걸려 멈춰도 나머지 상세 단계는 계속 진행
+	// 실패한 단계가 있으면 CustomJobExecutionListener가 Job 결과를 FAILED로 표시
 	@Bean
 	public Job contentBatchJob() {
 		log.info("Configuring contentBatchJob...");
 		return new JobBuilder("contentBatchJob", jobRepository)
 				.incrementer(new RunIdIncrementer())
 				.listener(customJobExecutionListener)
-				.start(contentDataFetchStep())
-				.next(detailCommonFetchStep())
-				.next(detailImageFetchStep())
-				.next(petGuideFetchStep())
-				.next(detailInfoFetchStep())
-				.next(detailIntroSightsFetchStep())
-				.next(detailIntroLodgeFetchStep())
-				.next(detailIntroRestaurantFetchStep())
-				.next(detailIntroFestivalFetchStep())
-				.next(detailIntroCultureFetchStep())
-				.next(detailIntroLeportsFetchStep())
-				.next(detailIntroShoppingFetchStep())
+				// 목록 단계가 실패하면 Job 중단
+				.start(contentDataFetchStep()).on("FAILED").fail()
+				// 상세 단계는 앞 단계가 실패해도 다음 단계 진행
+				.from(contentDataFetchStep()).on("*").to(detailCommonFetchStep())
+				.from(detailCommonFetchStep()).on("*").to(detailImageFetchStep())
+				.from(detailImageFetchStep()).on("*").to(petGuideFetchStep())
+				.from(petGuideFetchStep()).on("*").to(detailInfoFetchStep())
+				.from(detailInfoFetchStep()).on("*").to(detailIntroSightsFetchStep())
+				.from(detailIntroSightsFetchStep()).on("*").to(detailIntroLodgeFetchStep())
+				.from(detailIntroLodgeFetchStep()).on("*").to(detailIntroRestaurantFetchStep())
+				.from(detailIntroRestaurantFetchStep()).on("*").to(detailIntroFestivalFetchStep())
+				.from(detailIntroFestivalFetchStep()).on("*").to(detailIntroCultureFetchStep())
+				.from(detailIntroCultureFetchStep()).on("*").to(detailIntroLeportsFetchStep())
+				.from(detailIntroLeportsFetchStep()).on("*").to(detailIntroShoppingFetchStep())
+				.from(detailIntroShoppingFetchStep()).on("*").end()
+				.end()
 				.build();
 	}
 
