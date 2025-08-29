@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.ExitStatus;
@@ -22,6 +23,8 @@ import lombok.extern.slf4j.Slf4j;
  * 1단계(contentDataFetchStep)가 요청할 날짜 범위를 정하고, 정상 종료되면 마지막으로 받은 날짜를 저장한다.
  * - 공공데이터 modifiedtime은 "그 날짜 하루"만 조회되므로, 마지막으로 받은 날짜 다음 날부터 어제까지 하루씩 요청
  * - 한 번에 최대 MAX_DAYS일까지만 요청하고, 나머지는 다음 실행에서 이어서 받음
+ * - 마지막으로 받은 날짜 기록이 없으면 날짜 조건 없이 전체 수집.
+ *   전체를 다시 받고 싶으면 batch_sync_state에서 SYNC_KEY 행을 지우면 다음 실행이 전체 수집으로 동작
  */
 @Component
 @RequiredArgsConstructor
@@ -31,10 +34,9 @@ public class ContentSyncStepListener implements StepExecutionListener {
     public static final String SYNC_KEY = "content_area_based_list";
     public static final String CTX_DATES = "syncDates";         // 요청할 날짜 목록 (yyyyMMdd, 쉼표로 구분)
     public static final String CTX_END_DATE = "syncEndDate";    // 정상 종료 시 저장할 날짜 (yyyy-MM-dd)
-    public static final String FULL_LOAD = "FULL";              // DB가 비어 있으면 날짜 조건 없이 전체 수집
+    public static final String FULL_LOAD = "FULL";              // 수집 기록이나 장소가 없으면 날짜 조건 없이 전체 수집
 
     private static final int MAX_DAYS = 30;
-    private static final int INITIAL_LOOKBACK_DAYS = 3;          // 기록이 없을 때 "오늘 - 3일"부터 시작
     private static final DateTimeFormatter API_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     private final SyncStateStore syncStateStore;
@@ -45,15 +47,15 @@ public class ContentSyncStepListener implements StepExecutionListener {
         ExecutionContext ctx = stepExecution.getExecutionContext();
         LocalDate yesterday = LocalDate.now().minusDays(1);
 
-        if (contentRepository.count() == 0) {
+        Optional<LocalDate> savedDate = syncStateStore.getLastSyncedDate(SYNC_KEY);
+        if (savedDate.isEmpty() || contentRepository.count() == 0) {
             ctx.putString(CTX_DATES, FULL_LOAD);
             ctx.putString(CTX_END_DATE, yesterday.toString());
-            log.info("[동기화] 콘텐츠가 없어 전체 수집을 진행합니다. 완료 시 기준일: {}", yesterday);
+            log.info("[동기화] 수집 기록이나 콘텐츠가 없어 전체 수집을 진행합니다. 완료 시 기준일: {}", yesterday);
             return;
         }
 
-        LocalDate lastSynced = syncStateStore.getLastSyncedDate(SYNC_KEY)
-                .orElse(LocalDate.now().minusDays(INITIAL_LOOKBACK_DAYS + 1));
+        LocalDate lastSynced = savedDate.get();
         LocalDate start = lastSynced.plusDays(1);
 
         if (start.isAfter(yesterday)) {
