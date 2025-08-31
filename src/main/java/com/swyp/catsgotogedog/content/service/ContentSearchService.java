@@ -4,6 +4,7 @@ import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.query_dsl.*;
 import com.swyp.catsgotogedog.User.domain.entity.User;
 import com.swyp.catsgotogedog.User.repository.UserRepository;
+import com.swyp.catsgotogedog.category.service.LdongCodeService;
 import com.swyp.catsgotogedog.content.domain.entity.*;
 import com.swyp.catsgotogedog.content.domain.response.ContentResponse;
 import com.swyp.catsgotogedog.content.domain.response.RegionCodeResponse;
@@ -42,6 +43,7 @@ public class ContentSearchService {
     private final RestaurantInformationRepository restaurantInformationRepository;
     private final HashtagRepository hashtagRepository;
     private final ViewTotalRepository viewTotalRepository;
+    private final LdongCodeService ldongCodeService;
 
     public List<ContentDocument> searchByKeyword(String keyword){
         return contentElasticRepository.findByTitleContaining(keyword);
@@ -193,10 +195,9 @@ public class ContentSearchService {
                     int totalView = Optional.ofNullable(totalViewMap.get(id)).orElse(0);
                     int wishCnt = Optional.ofNullable(wishCntMap.get(id)).orElse(0);
 
-                    String key = content.getSidoCode() + "-" + content.getSigunguCode();
-                    RegionCodeResponse regionName = regionCache.computeIfAbsent(key, k ->
-                            getRegionName(content.getSidoCode(), content.getSigunguCode())
-                    );
+                    String key = content.getLdongRegnCd() + "-" + content.getLdongSignguCd()
+                            + "/" + content.getSidoCode() + "-" + content.getSigunguCode();
+                    RegionCodeResponse regionName = regionCache.computeIfAbsent(key, k -> getRegionName(content));
 
                     return ContentResponse.from(content, avg, wishData, regionName, hashtags, restDate, totalView, wishCnt);
                 })
@@ -219,15 +220,20 @@ public class ContentSearchService {
         return liked;
     }
 
-    public RegionCodeResponse getRegionName(int sidoCode, int sigunguCode){
-        RegionCode sido = regionCodeRepository.findBySidoCodeAndRegionLevel(sidoCode,1);
+    // 새 지역 코드(ldong_code)의 이름. 새 코드가 없는 장소는 기존 지역 코드의 이름
+    public RegionCodeResponse getRegionName(Content content) {
+        return ldongCodeService.findRegionName(content.getLdongRegnCd(), content.getLdongSignguCd())
+                .orElseGet(() -> getOldRegionName(content.getSidoCode(), content.getSigunguCode()));
+    }
 
-        RegionCode sigungu = regionCodeRepository.findByParentCodeAndSigunguCodeAndRegionLevel(sidoCode, sigunguCode,2);
+    private RegionCodeResponse getOldRegionName(int sidoCode, int sigunguCode) {
+        RegionCode sido = regionCodeRepository.findBySidoCodeAndRegionLevel(sidoCode, 1);
+        RegionCode sigungu = regionCodeRepository.findByParentCodeAndSigunguCodeAndRegionLevel(sidoCode, sigunguCode, 2);
 
-        String sidoName = sido.getRegionName();
-        String sigunguName = sigungu.getRegionName();
+        String sidoName = (sido != null) ? sido.getRegionName() : "";
+        String sigunguName = (sigungu != null) ? sigungu.getRegionName() : "";
 
-        return new RegionCodeResponse(sidoName,sigunguName);
+        return new RegionCodeResponse(sidoName, sigunguName);
     }
 
     public String getRestDate(int contentId) {
