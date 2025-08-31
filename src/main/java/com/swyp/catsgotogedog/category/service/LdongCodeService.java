@@ -1,10 +1,15 @@
 package com.swyp.catsgotogedog.category.service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 
+import com.swyp.catsgotogedog.category.domain.response.LdongRegionResponse;
+import com.swyp.catsgotogedog.category.domain.response.LdongSubRegionResponse;
 import com.swyp.catsgotogedog.content.domain.entity.LdongCode;
 import com.swyp.catsgotogedog.content.domain.response.RegionCodeResponse;
 import com.swyp.catsgotogedog.content.repository.LdongCodeRepository;
@@ -38,6 +43,30 @@ public class LdongCodeService {
                 .orElse("");
 
         return Optional.of(new RegionCodeResponse(sameRegn.get(0).getLdongRegnNm(), signguName));
+    }
+
+    /**
+     * 전체 시도와 하위 시군구 목록. 구가 있는 시는 시만 포함 ("수원시" O, "수원시 장안구" X)
+     */
+    public List<LdongRegionResponse> findRegions() {
+        Map<String, List<LdongCode>> codesByRegn = getCodes().stream()
+                .collect(Collectors.groupingBy(LdongCode::getLdongRegnCd, LinkedHashMap::new, Collectors.toList()));
+
+        return codesByRegn.entrySet().stream()
+                .map(entry -> new LdongRegionResponse(
+                        entry.getKey(),
+                        entry.getValue().get(0).getLdongRegnNm(),
+                        entry.getValue().stream()
+                                .filter(code -> !isDistrictOfCity(code))
+                                .map(LdongSubRegionResponse::new)
+                                .toList()
+                ))
+                .toList();
+    }
+
+    // "수원시 장안구"처럼 시에 속한 구인지. 시와 구 이름은 공백으로 구분됨
+    private boolean isDistrictOfCity(LdongCode code) {
+        return code.getLdongSignguNm().contains(" ");
     }
 
     private List<LdongCode> findByRegnCd(String ldongRegnCd) {
