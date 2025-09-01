@@ -64,6 +64,23 @@ public class LdongCodeService {
                 .toList();
     }
 
+    /**
+     * 선택한 시군구 코드에, 구가 있는 시의 구 코드를 더한 목록 ("수원시" → "수원시" + "수원시 장안구" ...)
+     */
+    public List<String> includeDistricts(String ldongRegnCd, List<String> ldongSignguCds) {
+        List<LdongCode> sameRegn = findByRegnCd(ldongRegnCd);
+        List<String> selectedNames = sameRegn.stream()
+                .filter(code -> ldongSignguCds.contains(code.getLdongSignguCd()))
+                .map(LdongCode::getLdongSignguNm)
+                .toList();
+
+        return sameRegn.stream()
+                .filter(code -> selectedNames.stream().anyMatch(name ->
+                        code.getLdongSignguNm().equals(name) || code.getLdongSignguNm().startsWith(name + " ")))
+                .map(LdongCode::getLdongSignguCd)
+                .toList();
+    }
+
     // "수원시 장안구"처럼 시에 속한 구인지. 시와 구 이름은 공백으로 구분됨
     private boolean isDistrictOfCity(LdongCode code) {
         return code.getLdongSignguNm().contains(" ");

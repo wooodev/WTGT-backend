@@ -33,6 +33,8 @@ public class ContentController implements ContentControllerSwagger{
             @RequestParam(required = false) String title,
             @RequestParam(required = false) String sido,
             @RequestParam(required = false) List<String> sigungu,
+            @RequestParam(required = false) String ldongRegnCd,
+            @RequestParam(required = false) List<String> ldongSignguCd,
             @RequestParam(required = false) Integer contentTypeId,
             @AuthenticationPrincipal String principal) {
 
@@ -41,7 +43,8 @@ public class ContentController implements ContentControllerSwagger{
             userId = principal;
         }
 
-        List<ContentResponse> list = contentSearchService.search(title, sido, sigungu, contentTypeId, userId);
+        List<ContentResponse> list = contentSearchService.search(
+                title, sido, sigungu, ldongRegnCd, ldongSignguCd, contentTypeId, userId);
 
         return list.isEmpty()
                 ? ResponseEntity.noContent().build()   // 204
@@ -110,12 +113,12 @@ public class ContentController implements ContentControllerSwagger{
     @Override
     @PostMapping("/recent/{contentId}")
     public ResponseEntity<CatsgotogedogApiResponse<?>> lastViewedHistory(
-        @AuthenticationPrincipal String userId,
-        @PathVariable int contentId
+            @AuthenticationPrincipal String userId,
+            @PathVariable int contentId
     ) {
         contentService.saveLastViewedContent(userId, contentId);
         return ResponseEntity.ok(
-            CatsgotogedogApiResponse.success("최근 본 장소 저장 성공", null)
+                CatsgotogedogApiResponse.success("최근 본 장소 저장 성공", null)
         );
     }
 }
