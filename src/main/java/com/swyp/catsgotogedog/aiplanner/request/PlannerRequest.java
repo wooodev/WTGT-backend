@@ -25,10 +25,14 @@ public class PlannerRequest {
 	@NotNull(message = "여행 기간은 필수입니다.")
 	private TravelDuration duration;
 
+	// 기존 시도 코드. ldongRegnCd를 보내면 무시됨
 	@JsonProperty
-	@NotNull(message = "대분류 여행 지역은 필수입니다.")
 	@Min(value = 1, message = "올바른 시도 코드를 입력해주세요.")
 	private Integer sidoCode;
+
+	// 새 시도 코드 (/api/code/ldongCode의 ldongRegnCd). sidoCode와 둘 중 하나는 필수
+	@JsonProperty
+	private String ldongRegnCd;
 
 	@JsonProperty
 	@NotBlank(message = "현재 기분은 필수입니다.")

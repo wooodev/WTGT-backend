@@ -62,6 +62,13 @@ public interface ContentRepository extends JpaRepository<Content, Integer> {
     List<Integer> findIdsByLdongSignguCds(@Param("regnCd") String regnCd, @Param("signguCds") List<String> signguCds);
 
     /**
+     * 새 지역 코드(시도)에 속한 특정 타입의 장소 ID (AI 플래너용)
+     */
+    @Query("SELECT c.contentId FROM Content c WHERE c.ldongRegnCd = :regnCd AND c.contentTypeId IN :contentTypeIds")
+    List<Integer> findIdsByLdongRegnCdAndContentTypeIds(
+            @Param("regnCd") String regnCd, @Param("contentTypeIds") List<Integer> contentTypeIds);
+
+    /**
      * 배치(개요 단계): 개요만 갱신. 다른 칸은 건드리지 않음
      */
     @Modifying

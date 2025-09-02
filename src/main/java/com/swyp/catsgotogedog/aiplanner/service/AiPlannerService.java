@@ -43,6 +43,9 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class AiPlannerService {
 
+	// 플랜에 넣는 장소 타입 (관광지, 음식점, 숙박)
+	private static final List<Integer> PLAN_CONTENT_TYPE_IDS = List.of(12, 39, 32);
+
 	@Value("${openai.api.embed-url}")
 	private String embedUrl;
 
@@ -62,7 +65,7 @@ public class AiPlannerService {
 	private final RestaurantInformationRepository restaurantInformationRepository;
 
 	public AiPlannerService(ContentEmbeddingRepository contentEmbeddingRepository, ContentRepository contentRepository, ElasticsearchClient esClient, ObjectMapper objectMapper, UserRepository userRepository, SightsInformationRepository sightsInformationRepository
-	, RestaurantInformationRepository restaurantInformationRepository) {
+			, RestaurantInformationRepository restaurantInformationRepository) {
 		this.contentEmbeddingRepository = contentEmbeddingRepository;
 		this.contentRepository = contentRepository;
 		this.esClient = esClient;
@@ -75,10 +78,10 @@ public class AiPlannerService {
 	@PostConstruct
 	private void initRestClient() {
 		this.restClient = RestClient.builder()
-			.baseUrl(embedUrl)
-			.defaultHeader("Authorization", "Bearer " + apiKey)
-			.defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
-			.build();
+				.baseUrl(embedUrl)
+				.defaultHeader("Authorization", "Bearer " + apiKey)
+				.defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+				.build();
 	}
 
 	@Transactional
@@ -91,22 +94,22 @@ public class AiPlannerService {
 
 		// ContentId 추출
 		List<Integer> allContentIds = allContents.stream()
-			.map(Content::getContentId)
-			.toList();
+				.map(Content::getContentId)
+				.toList();
 
 		// 현재 삽입되어있는 엘라스틱서치 Content 데이터 목록
 		List<ContentEmbedding> existEmbeddings = contentEmbeddingRepository.findByContentIdIn(allContentIds);
 
 		// 엘라스틱서치에 존재하는 Id 추출
 		Set<Integer> existIds = existEmbeddings.stream()
-			.map(ContentEmbedding::getContentId)
-			.collect(Collectors.toSet());
+				.map(ContentEmbedding::getContentId)
+				.collect(Collectors.toSet());
 
 		// 존재하지 않는 Content 데이터 추출
 		List<Content> newContents = allContents.stream()
-			.filter(content -> !existIds.contains(content.getContentId()))
-			.filter(this::isValidEmbeddingData)
-			.toList();
+				.filter(content -> !existIds.contains(content.getContentId()))
+				.filter(this::isValidEmbeddingData)
+				.toList();
 
 		List<ContentEmbedding> contentEmbeddings = new ArrayList<>();
 
@@ -123,16 +126,16 @@ public class AiPlannerService {
 
 				if(!embedding.isEmpty()) {
 					ContentEmbedding contentEmbedding = ContentEmbedding.builder()
-						.contentId(content.getContentId())
-						.title(content.getTitle())
-						.contentTypeId(content.getContentTypeId())
-						.categoryId(content.getCategoryId())
-						.sidoCode(content.getSidoCode())
-						.sigunguCode(content.getSigunguCode())
-						.mapx(content.getMapx())
-						.mapy(content.getMapy())
-						.embedding(embedding)
-						.build();
+							.contentId(content.getContentId())
+							.title(content.getTitle())
+							.contentTypeId(content.getContentTypeId())
+							.categoryId(content.getCategoryId())
+							.sidoCode(content.getSidoCode())
+							.sigunguCode(content.getSigunguCode())
+							.mapx(content.getMapx())
+							.mapy(content.getMapy())
+							.embedding(embedding)
+							.build();
 
 					contentEmbeddings.add(contentEmbedding);
 					processedCount++;
@@ -170,6 +173,8 @@ public class AiPlannerService {
 	public AiplannerResponse createPlan(String userId, PlannerRequest request) {
 		validateUser(userId);
 
+		List<String> regionContentIds = findRegionContentIds(request);
+
 		List<Float> moodEmbed = getMoodEmbed(request.getMood());
 
 		if(moodEmbed.isEmpty()) {
@@ -182,25 +187,47 @@ public class AiPlannerService {
 		Set<Integer> excludedIds = new HashSet<>();
 
 		for(int day = 1; day <= days; day++) {
-			AiplannerResponse.DayPlan dayPlan = createDayPlan(day, request.getSidoCode(), days, moodEmbed, excludedIds);
+			AiplannerResponse.DayPlan dayPlan = createDayPlan(day, request.getSidoCode(), regionContentIds, days, moodEmbed, excludedIds);
 			dayPlans.add(dayPlan);
 		}
 
 		return new AiplannerResponse(dayPlans);
 	}
 
+	// 새 시도 코드에 속한 장소 ID 목록. 기존 시도 코드로 요청하면 null
+	private List<String> findRegionContentIds(PlannerRequest request) {
+		String ldongRegnCd = request.getLdongRegnCd();
+
+		if(ldongRegnCd == null || ldongRegnCd.isBlank()) {
+			if(request.getSidoCode() == null) {
+				throw new CatsgotogedogException(ErrorCode.ARGUMENT_NOT_VALID);
+			}
+			return null;
+		}
+
+		List<String> contentIds = contentRepository
+				.findIdsByLdongRegnCdAndContentTypeIds(ldongRegnCd, PLAN_CONTENT_TYPE_IDS).stream()
+				.map(String::valueOf)
+				.toList();
+
+		if(contentIds.isEmpty()) {
+			throw new CatsgotogedogException(ErrorCode.NO_RECOMMEND_PLACES);
+		}
+		return contentIds;
+	}
+
 	private AiplannerResponse.DayPlan createDayPlan(
-		int day, int sido, int totalDays, List<Float> moodEmbed, Set<Integer> excludedIds
+			int day, Integer sido, List<String> regionContentIds, int totalDays, List<Float> moodEmbed, Set<Integer> excludedIds
 	) {
 		List<AiplannerResponse.ContentInfo> dayContents = new ArrayList<>();
 
-		dayContents.add(findBestPlace(sido, moodEmbed, 12, excludedIds));
-		dayContents.add(findBestPlace(sido, moodEmbed, 39, excludedIds));
-		dayContents.add(findBestPlace(sido, moodEmbed, 12, excludedIds));
-		dayContents.add(findBestPlace(sido, moodEmbed, 39, excludedIds));
+		dayContents.add(findBestPlace(sido, regionContentIds, moodEmbed, 12, excludedIds));
+		dayContents.add(findBestPlace(sido, regionContentIds, moodEmbed, 39, excludedIds));
+		dayContents.add(findBestPlace(sido, regionContentIds, moodEmbed, 12, excludedIds));
+		dayContents.add(findBestPlace(sido, regionContentIds, moodEmbed, 39, excludedIds));
 
 		if (totalDays > 1 && day < totalDays) {
-			dayContents.add(findBestPlace(sido, moodEmbed, 32, excludedIds));
+			dayContents.add(findBestPlace(sido, regionContentIds, moodEmbed, 32, excludedIds));
 		}
 
 		return new AiplannerResponse.DayPlan(day, dayContents);
@@ -217,9 +244,9 @@ public class AiPlannerService {
 		try {
 			log.info("{} 요청", embedUrl);
 			Map<String, Object> responseBody = Objects.requireNonNull(restClient.post()
-				.body(requestBody)
-				.retrieve()
-				.body(Map.class));
+					.body(requestBody)
+					.retrieve()
+					.body(Map.class));
 
 			log.info("responseBody : {}", responseBody);
 
@@ -233,8 +260,8 @@ public class AiPlannerService {
 					List<Number> embeddingList = (List<Number>) embeddingObject;
 
 					return embeddingList.stream()
-						.map(Number::floatValue)
-						.toList();
+							.map(Number::floatValue)
+							.toList();
 				}
 			}
 
@@ -250,33 +277,36 @@ public class AiPlannerService {
 	}
 
 	private AiplannerResponse.ContentInfo findBestPlace(
-		Integer sidoCode,
-		List<Float> embededMood,
-		Integer contentTypeId,
-		Set<Integer> excludedIds) {
+			Integer sidoCode,
+			List<String> regionContentIds,
+			List<Float> embededMood,
+			Integer contentTypeId,
+			Set<Integer> excludedIds) {
 
 		try {
 			List<Double> queryVector = embededMood.stream()
-				.map(Float::doubleValue)
-				.collect(Collectors.toList());
+					.map(Float::doubleValue)
+					.collect(Collectors.toList());
 
 			SearchRequest searchRequest = SearchRequest.of(s -> s
-				.index("content-embedding")
-				.size(100)
-				.query(q -> q
-					.scriptScore(ss -> ss
-						.query(query -> query
-							.bool(b -> b
-								.filter(f -> f.term(t -> t.field("sidoCode").value(sidoCode)))
-								.filter(f -> f.term(t -> t.field("contentTypeId").value(contentTypeId)))
+					.index("content-embedding")
+					.size(100)
+					.query(q -> q
+							.scriptScore(ss -> ss
+									.query(query -> query
+											.bool(b -> b
+													.filter(f -> regionContentIds != null
+															? f.ids(i -> i.values(regionContentIds))
+															: f.term(t -> t.field("sidoCode").value(sidoCode)))
+													.filter(f -> f.term(t -> t.field("contentTypeId").value(contentTypeId)))
+											)
+									)
+									.script(script -> script
+											.source("cosineSimilarity(params.queryVector, 'embedding') + 1.0")
+											.params("queryVector", JsonData.of(queryVector))
+									)
 							)
-						)
-						.script(script -> script
-							.source("cosineSimilarity(params.queryVector, 'embedding') + 1.0")
-							.params("queryVector", JsonData.of(queryVector))
-						)
 					)
-				)
 			);
 
 			SearchResponse<Map> response = esClient.search(searchRequest, Map.class);
@@ -295,7 +325,7 @@ public class AiPlannerService {
 
 				Integer contentId = (Integer) sourceAsMap.get("contentId");
 				log.info("contentId: {}, excludedIds에 포함여부: {}",
-					contentId, excludedIds.contains(contentId));
+						contentId, excludedIds.contains(contentId));
 
 				if(contentId != null && !excludedIds.contains(contentId)) {
 					excludedIds.add(contentId);
@@ -320,17 +350,17 @@ public class AiPlannerService {
 					log.info("추천 장소 선택됨: {}", content.getTitle());
 
 					return AiplannerResponse.ContentInfo.builder()
-						.contentId(content.getContentId())
-						.image(content.getImage())
-						.thumbImage(content.getThumbImage())
-						.title(content.getTitle())
-						.addr1(content.getAddr1())
-						.addr2(content.getAddr2())
-						.mapx(content.getMapx())
-						.mapy(content.getMapy())
-						.categoryId(content.getCategoryId())
-						.rest(rest)
-						.build();
+							.contentId(content.getContentId())
+							.image(content.getImage())
+							.thumbImage(content.getThumbImage())
+							.title(content.getTitle())
+							.addr1(content.getAddr1())
+							.addr2(content.getAddr2())
+							.mapx(content.getMapx())
+							.mapy(content.getMapy())
+							.categoryId(content.getCategoryId())
+							.rest(rest)
+							.build();
 				}
 			}
 
@@ -374,9 +404,9 @@ public class AiPlannerService {
 
 		try {
 			Map<String, Object> responseBody = Objects.requireNonNull(restClient.post()
-				.body(requestBody)
-				.retrieve()
-				.body(Map.class));
+					.body(requestBody)
+					.retrieve()
+					.body(Map.class));
 
 			List<Map<String, Object>> data = (List<Map<String, Object>>) responseBody.get("data");
 
@@ -388,8 +418,8 @@ public class AiPlannerService {
 					List<Number> embeddingList = (List<Number>) embeddingObject;
 
 					return embeddingList.stream()
-						.map(Number::floatValue)
-						.toList();
+							.map(Number::floatValue)
+							.toList();
 				}
 			}
 
@@ -415,6 +445,6 @@ public class AiPlannerService {
 
 	private User validateUser(String userId) {
 		return userRepository.findById(Integer.parseInt(userId))
-			.orElseThrow(() -> new CatsgotogedogException(ErrorCode.MEMBER_NOT_FOUND));
+				.orElseThrow(() -> new CatsgotogedogException(ErrorCode.MEMBER_NOT_FOUND));
 	}
 }
