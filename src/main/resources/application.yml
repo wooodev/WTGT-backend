@@ -120,3 +120,13 @@ openai:
     key: ${OPENAI_API_KEY}
   model: ${OPENAI_MODEL}
   embedding-model: text-embedding-3-small             # 추가
+
+kafka:
+  bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+  consumer:
+    group-id: content-es-sync
+    auto-offset-reset: earliest
+    enable-auto-commit: false
+  listener:
+    type: batch
+    auto-startup: ${KAFKA_SYNC_ENABLED:false}

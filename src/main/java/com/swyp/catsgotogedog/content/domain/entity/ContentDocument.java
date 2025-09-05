@@ -14,17 +14,21 @@ import org.springframework.data.elasticsearch.annotations.*;
 public class ContentDocument {
 
     @Id
-    @Field(type= FieldType.Integer)
+    @Field(name = "content_id", type = FieldType.Integer)
     private int contentId;
 
+    @Field(name = "category_id")
     private String categoryId;
 
+    @Field(name = "sido_code")
     private int sidoCode;
 
+    @Field(name = "sigungu_code")
     private int sigunguCode;
 
     private String title;
 
+    @Field(name = "content_type_id")
     private int contentTypeId;
 
     public static ContentDocument from(Content content){
