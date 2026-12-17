@@ -15,6 +15,7 @@ import org.springframework.batch.item.database.JpaPagingItemReader;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.retry.backoff.ExponentialBackOffPolicy;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
@@ -61,9 +62,9 @@ public class BatchConfig {
 	private final CustomSkipListener customSkipListener;
 
 	// Reader
-	private final JpaPagingItemReader<Content> detailImageContentReader;
+	private final JpaCursorItemReader<Content> detailImageContentReader;
 	private final AreaBasedListApiReader contentReader;
-	private final JpaPagingItemReader<Content> detailCommonItemReader;
+	private final JpaCursorItemReader<Content> detailCommonItemReader;
 	private final JpaPagingItemReader<Content> detailPetTourItemReader;
 	private final JpaPagingItemReader<Content> detailInfoItemReader;
 	private final JpaCursorItemReader<Content> sightsInformationItemReader;
@@ -166,7 +167,11 @@ public class BatchConfig {
 				.noSkip(TourApiException.class)
 				.noSkip(HttpClientErrorException.Unauthorized.class)
 				.noSkip(HttpClientErrorException.Forbidden.class)
+				.noSkip(HttpClientErrorException.TooManyRequests.class)
 				.retry(ResourceAccessException.class)
+				.retry(HttpClientErrorException.TooManyRequests.class)
+				.retryLimit(3)
+				.backOffPolicy(backOffPolicy())
 				.listener(customSkipListener)
 				.build();
 	}
@@ -186,7 +191,11 @@ public class BatchConfig {
 				.noSkip(TourApiException.class)
 				.noSkip(HttpClientErrorException.Unauthorized.class)
 				.noSkip(HttpClientErrorException.Forbidden.class)
+				.noSkip(HttpClientErrorException.TooManyRequests.class)
 				.retry(ResourceAccessException.class)
+				.retry(HttpClientErrorException.TooManyRequests.class)
+				.retryLimit(3)
+				.backOffPolicy(backOffPolicy())
 				.listener(customSkipListener)
 				.build();
 	}
@@ -206,7 +215,11 @@ public class BatchConfig {
 				.noSkip(TourApiException.class)
 				.noSkip(HttpClientErrorException.Unauthorized.class)
 				.noSkip(HttpClientErrorException.Forbidden.class)
+				.noSkip(HttpClientErrorException.TooManyRequests.class)
 				.retry(ResourceAccessException.class)
+				.retry(HttpClientErrorException.TooManyRequests.class)
+				.retryLimit(3)
+				.backOffPolicy(backOffPolicy())
 				.listener(customSkipListener)
 				.build();
 	}
@@ -226,7 +239,11 @@ public class BatchConfig {
 				.noSkip(TourApiException.class)
 				.noSkip(HttpClientErrorException.Unauthorized.class)
 				.noSkip(HttpClientErrorException.Forbidden.class)
+				.noSkip(HttpClientErrorException.TooManyRequests.class)
 				.retry(ResourceAccessException.class)
+				.retry(HttpClientErrorException.TooManyRequests.class)
+				.retryLimit(3)
+				.backOffPolicy(backOffPolicy())
 				.listener(customSkipListener)
 				.build();
 	}
@@ -246,7 +263,11 @@ public class BatchConfig {
 				.noSkip(TourApiException.class)
 				.noSkip(HttpClientErrorException.Unauthorized.class)
 				.noSkip(HttpClientErrorException.Forbidden.class)
+				.noSkip(HttpClientErrorException.TooManyRequests.class)
 				.retry(ResourceAccessException.class)
+				.retry(HttpClientErrorException.TooManyRequests.class)
+				.retryLimit(3)
+				.backOffPolicy(backOffPolicy())
 				.listener(customSkipListener)
 				.build();
 	}
@@ -265,7 +286,11 @@ public class BatchConfig {
 				.noSkip(TourApiException.class)
 				.noSkip(HttpClientErrorException.Unauthorized.class)
 				.noSkip(HttpClientErrorException.Forbidden.class)
+				.noSkip(HttpClientErrorException.TooManyRequests.class)
 				.retry(ResourceAccessException.class)
+				.retry(HttpClientErrorException.TooManyRequests.class)
+				.retryLimit(3)
+				.backOffPolicy(backOffPolicy())
 				.listener(customSkipListener)
 				.build();
 	}
@@ -283,7 +308,11 @@ public class BatchConfig {
 				.noSkip(TourApiException.class)
 				.noSkip(HttpClientErrorException.Unauthorized.class)
 				.noSkip(HttpClientErrorException.Forbidden.class)
+				.noSkip(HttpClientErrorException.TooManyRequests.class)
 				.retry(ResourceAccessException.class)
+				.retry(HttpClientErrorException.TooManyRequests.class)
+				.retryLimit(3)
+				.backOffPolicy(backOffPolicy())
 				.listener(customSkipListener)
 				.build();
 	}
@@ -301,8 +330,21 @@ public class BatchConfig {
 				.noSkip(TourApiException.class)
 				.noSkip(HttpClientErrorException.Unauthorized.class)
 				.noSkip(HttpClientErrorException.Forbidden.class)
+				.noSkip(HttpClientErrorException.TooManyRequests.class)
 				.retry(ResourceAccessException.class)
+				.retry(HttpClientErrorException.TooManyRequests.class)
+				.retryLimit(3)
+				.backOffPolicy(backOffPolicy())
 				.listener(customSkipListener)
 				.build();
+	}
+
+	// 429(호출 제한) 재시도 간격: 1초 -> 2초 -> 4초
+	private ExponentialBackOffPolicy backOffPolicy() {
+		ExponentialBackOffPolicy policy = new ExponentialBackOffPolicy();
+		policy.setInitialInterval(1000);
+		policy.setMultiplier(2.0);
+		policy.setMaxInterval(5000);
+		return policy;
 	}
 }

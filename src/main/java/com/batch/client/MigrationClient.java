@@ -7,7 +7,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-import com.batch.exception.TourApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.HttpStatus;
@@ -19,6 +18,8 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import com.batch.dto.AreaBasedListResponse;
+import com.batch.exception.TourApiException;
+import com.batch.exception.TourApiRateLimitException;
 import com.batch.dto.CategoryCodeResponse;
 import com.batch.dto.ContentTypeId;
 import com.batch.dto.DetailImageResponse;
@@ -38,6 +39,8 @@ public class MigrationClient {
 
 	private RestClient restClient;
 
+	private static final int MAX_ATTEMPTS = 3;
+
 	public MigrationClient(RestClient.Builder restClientBuilder) {
 		this.restClient = restClientBuilder.build();
 	}
@@ -47,6 +50,10 @@ public class MigrationClient {
 		String errorBody = new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8);
 		log.error("에러 응답 areaBasedList API ({} {}): Status {}, Body: {}",
 				request.getMethod(), request.getURI().getPath(), response.getStatusCode(), errorBody);
+		// 429(호출 제한)는 재시도할 수 있도록 따로 구분
+		if (response.getStatusCode().value() == 429) {
+			throw new TourApiRateLimitException("AreaBasedList API 호출 제한 : " + errorBody);
+		}
 		throw new TourApiException("AreaBasedList API 호출 오류 : " + response.getStatusCode() + " " + errorBody);
 	}
 
@@ -68,8 +75,25 @@ public class MigrationClient {
 
 		log.info("API Request URL (areaBasedList) : {}", uri.toUriString());
 
+		// 429(호출 제한)면 1초 -> 2초 대기 후 다시 호출, 최대 MAX_ATTEMPTS번
+		for (int attempt = 1; ; attempt++) {
+			try {
+				return requestAreaBasedList(fullUri);
+			} catch (TourApiRateLimitException e) {
+				if (attempt >= MAX_ATTEMPTS) {
+					log.error("areaBasedList 호출 제한이 {}번 연속 발생해 중단합니다.", attempt);
+					throw e;
+				}
+				long waitMillis = 1000L << (attempt - 1);
+				log.warn("areaBasedList 호출 제한(429) - {}ms 후 재시도 ({}/{})", waitMillis, attempt, MAX_ATTEMPTS);
+				sleep(waitMillis);
+			}
+		}
+	}
+
+	private AreaBasedListResponse requestAreaBasedList(URI fullUri) {
 		try {
-			AreaBasedListResponse result = restClient.get()      // ① return 대신 변수에 담기
+			AreaBasedListResponse result = restClient.get()
 					.uri(fullUri)
 					.accept(MediaType.APPLICATION_JSON)
 					.retrieve()
@@ -81,19 +105,27 @@ public class MigrationClient {
 					.onStatus(HttpStatusCode::is5xxServerError, MigrationClient::handle)
 					.body(AreaBasedListResponse.class);
 
-			// ② 본문의 resultCode가 "0000"(정상)이 아니면 오류로 처리
+			// 본문의 resultCode가 0000(정상)이 아니면 오류로 처리
 			if (result != null && result.response() != null && result.response().header() != null
 					&& !"0000".equals(result.response().header().resultCode())) {
 				throw new TourApiException("areaBasedList 오류 응답 : " + result.response().header());
 			}
-
-			return result;                                        // ③ 확인이 끝난 뒤 반환
+			return result;
 		}catch (RuntimeException e) {
 			log.error("areaBasedList API 요청중 오류 발생 : {}", e.getMessage(), e);
 			throw e; // 배치 스탭에서 재시도/스킵 위해 재throw
 		}catch (Exception e) {// 기타 exception
 			log.error("areaBasedList API 요청중 예상치 못한 오류 발생: {}", e.getMessage(), e);
 			throw new RuntimeException("areaBasedList API 요청중 예상치 못한 오류 발생", e);
+		}
+	}
+
+	private static void sleep(long millis) {
+		try {
+			Thread.sleep(millis);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new TourApiException("areaBasedList 재시도 대기 중 중단됨");
 		}
 	}
 
