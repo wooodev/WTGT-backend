@@ -4,14 +4,15 @@ import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.query_dsl.*;
 import com.swyp.catsgotogedog.User.domain.entity.User;
 import com.swyp.catsgotogedog.User.repository.UserRepository;
-import com.swyp.catsgotogedog.content.domain.entity.Content;
-import com.swyp.catsgotogedog.content.domain.entity.ContentDocument;
-import com.swyp.catsgotogedog.content.domain.entity.ContentImage;
-import com.swyp.catsgotogedog.content.domain.entity.RegionCode;
+import com.swyp.catsgotogedog.content.domain.entity.*;
 import com.swyp.catsgotogedog.content.domain.response.ContentResponse;
 import com.swyp.catsgotogedog.content.domain.response.RegionCodeResponse;
 import com.swyp.catsgotogedog.content.repository.*;
+import com.swyp.catsgotogedog.content.repository.projection.RestDateProjection;
+import com.swyp.catsgotogedog.content.repository.projection.ViewTotalProjection;
+import com.swyp.catsgotogedog.content.repository.projection.WishCountProjection;
 import com.swyp.catsgotogedog.review.repository.ContentReviewRepository;
+import com.swyp.catsgotogedog.review.repository.projection.AvgScoreProjection;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -23,10 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -138,24 +136,69 @@ public class ContentSearchService {
         Map<Integer, Content> contentMap = contentRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(Content::getContentId, c -> c));
 
+        Map<Integer, Double> avgScoreMap = contentReviewRepository
+                .findAvgScoreByContentIdIn(ids).stream()
+                .collect(Collectors.toMap(
+                        AvgScoreProjection::getContentId,
+                        p -> Optional.ofNullable(p.getAvgScore()).orElse(0.0)
+                ));
+
+        Set<Integer> wishedSet = (userId != null && !userId.isBlank())
+                ? contentWishRepository.findWishedContentIdsByUserIdAndContentIds(Integer.parseInt(userId), ids)
+                : Set.of();
+
+        Map<Integer, List<String>> hashtagMap = hashtagRepository.findByContentIdIn(ids).stream()
+                .collect(Collectors.groupingBy(
+                        Hashtag::getContentId,
+                        Collectors.mapping(Hashtag::getContent, Collectors.toList())
+                ));
+
+        Map<Integer, String> restDateMap = sightsInformationRepository
+                .findRestDateByContentIdIn(ids).stream()
+                .collect(Collectors.toMap(
+                        RestDateProjection::getContentId,
+                        RestDateProjection::getRestDate,
+                        (a, b) -> a
+                ));
+        restaurantInformationRepository.findRestDateByContentIdIn(ids)
+                .forEach(r -> restDateMap.putIfAbsent(r.getContentId(), r.getRestDate()));
+
+        Map<Integer, Integer> totalViewMap = viewTotalRepository
+                .findTotalViewByContentIdIn(ids).stream()
+                .collect(Collectors.toMap(
+                        ViewTotalProjection::getContentId,
+                        v -> Optional.ofNullable(v.getTotalView()).orElse(0)
+                ));
+
+        Map<Integer, Integer> wishCntMap = contentWishRepository
+                .countByContentIdIn(ids).stream()
+                .collect(Collectors.toMap(
+                        WishCountProjection::getContentId,
+                        w -> w.getWishCount()
+                ));
+
+        Map<String, RegionCodeResponse> regionCache = new HashMap<>();
+
         return ids.stream()
                 .map(contentMap::get)
                 .filter(Objects::nonNull)
                 .filter(c -> c.getSidoCode() != 0 && c.getSigunguCode() != 0)
                 .map(content -> {
-
                     int id = content.getContentId();
-                    double avg = getAverageScore(id);
-                    boolean wishData = (userId != null) ? getWishData(userId, id) : false;
-                    RegionCodeResponse regionName = getRegionName(content.getSidoCode(), content.getSigunguCode());
-                    List<String> hashtag = hashtagRepository.findContentsByContentId(id);
-                    String restDate = getRestDate(id);
-                    int totalView = viewTotalRepository.findTotalViewByContentId(id).orElse(0);
-                    int wishCnt = contentWishRepository.countByContent_ContentId(id);
 
-                    return ContentResponse.from(
-                            content, avg, wishData, regionName, hashtag, restDate, totalView, wishCnt
+                    double avg = Optional.ofNullable(avgScoreMap.get(id)).orElse(0.0);
+                    boolean wishData = wishedSet.contains(id);
+                    List<String> hashtags = hashtagMap.getOrDefault(id, List.of());
+                    String restDate = restDateMap.get(id);
+                    int totalView = Optional.ofNullable(totalViewMap.get(id)).orElse(0);
+                    int wishCnt = Optional.ofNullable(wishCntMap.get(id)).orElse(0);
+
+                    String key = content.getSidoCode() + "-" + content.getSigunguCode();
+                    RegionCodeResponse regionName = regionCache.computeIfAbsent(key, k ->
+                            getRegionName(content.getSidoCode(), content.getSigunguCode())
                     );
+
+                    return ContentResponse.from(content, avg, wishData, regionName, hashtags, restDate, totalView, wishCnt);
                 })
                 .toList();
     }
