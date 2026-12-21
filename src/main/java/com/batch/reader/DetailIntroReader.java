@@ -94,4 +94,51 @@ public class DetailIntroReader {
 				.queryString(jpqlQuery)
 				.build();
 	}
+	@Bean
+	public JpaCursorItemReader<Content> cultureInformationItemReader() {
+		String jpqlQuery =
+				"SELECT c "
+						+ "FROM Content c "
+						+ "WHERE c.contentTypeId = 14 "
+						+ "AND NOT EXISTS (SELECT 1 FROM CultureInformation ci WHERE ci.content = c) "
+						+ NOT_CHECKED
+						+ "ORDER BY c.contentId";
+		return new JpaCursorItemReaderBuilder<Content>()
+				.name("cultureInformationItemReader")
+				.entityManagerFactory(entityManagerFactory)
+				.queryString(jpqlQuery)
+				.build();
+	}
+
+	@Bean
+	public JpaCursorItemReader<Content> leportsInformationItemReader() {
+		String jpqlQuery =
+				"SELECT c "
+						+ "FROM Content c "
+						+ "WHERE c.contentTypeId = 28 "
+						+ "AND NOT EXISTS (SELECT 1 FROM LeportsInformation lp WHERE lp.content = c) "
+						+ NOT_CHECKED
+						+ "ORDER BY c.contentId";
+		return new JpaCursorItemReaderBuilder<Content>()
+				.name("leportsInformationItemReader")
+				.entityManagerFactory(entityManagerFactory)
+				.queryString(jpqlQuery)
+				.build();
+	}
+
+	@Bean
+	public JpaCursorItemReader<Content> shoppingInformationItemReader() {
+		String jpqlQuery =
+				"SELECT c "
+						+ "FROM Content c "
+						+ "WHERE c.contentTypeId = 38 "
+						+ "AND NOT EXISTS (SELECT 1 FROM ShoppingInformation sp WHERE sp.content = c) "
+						+ NOT_CHECKED
+						+ "ORDER BY c.contentId";
+		return new JpaCursorItemReaderBuilder<Content>()
+				.name("shoppingInformationItemReader")
+				.entityManagerFactory(entityManagerFactory)
+				.queryString(jpqlQuery)
+				.build();
+	}
 }

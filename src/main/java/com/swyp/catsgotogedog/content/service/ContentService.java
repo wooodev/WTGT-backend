@@ -50,6 +50,9 @@ public class ContentService {
     private final RestaurantInformationRepository restaurantInformationRepository;
     private final SightsInformationRepository sightsInformationRepository;
     private final FestivalInformationRepository festivalInformationRepository;
+    private final CultureInformationRepository cultureInformationRepository;
+    private final LeportsInformationRepository leportsInformationRepository;
+    private final ShoppingInformationRepository shoppingInformationRepository;
 
     private final ContentSearchService contentSearchService;
 
@@ -74,7 +77,7 @@ public class ContentService {
     }
 
     public PlaceDetailResponse getPlaceDetail(int contentId, String userId){
-        
+
         Content content = contentRepository.findByContentId(contentId);
 
         int contentTypeId = content.getContentTypeId();
@@ -252,10 +255,10 @@ public class ContentService {
 
         LastViewHistoryId id = new LastViewHistoryId(userId, contentId);
         LastViewHistory lastViewHistory = lastViewHistoryRepository.findById(id)
-            .orElse(LastViewHistory.builder()
-                .user(user)
-                .content(content)
-                .build());
+                .orElse(LastViewHistory.builder()
+                        .user(user)
+                        .content(content)
+                        .build());
 
         lastViewHistory.setLastViewedAt(now());
 
@@ -264,17 +267,17 @@ public class ContentService {
 
     private User validateUser(String userId) {
         return userRepository.findById(Integer.parseInt(userId))
-            .orElseThrow(() -> new CatsgotogedogException(ErrorCode.MEMBER_NOT_FOUND));
+                .orElseThrow(() -> new CatsgotogedogException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
     private User validateUser(int userId) {
         return userRepository.findById(userId)
-            .orElseThrow(() -> new CatsgotogedogException(ErrorCode.MEMBER_NOT_FOUND));
+                .orElseThrow(() -> new CatsgotogedogException(ErrorCode.MEMBER_NOT_FOUND));
     }
 
     private Content validateContent(int contentId) {
         return contentRepository.findById(contentId)
-            .orElseThrow(() -> new CatsgotogedogException(ErrorCode.CONTENT_NOT_FOUND));
+                .orElseThrow(() -> new CatsgotogedogException(ErrorCode.CONTENT_NOT_FOUND));
     }
 
     private Map<String, Object> getAdditionalInfo(int contentId, int contentTypeId) {
@@ -283,6 +286,9 @@ public class ContentService {
             case 32 -> getLodgeInfo(contentId);
             case 39 -> getRestaurantInfo(contentId);
             case 12 -> getSightsInfo(contentId);
+            case 14 -> getCultureInfo(contentId);
+            case 28 -> getLeportsInfo(contentId);
+            case 38 -> getShoppingInfo(contentId);
             default -> Map.of();
         };
     }
@@ -411,6 +417,90 @@ public class ContentService {
         m.put("heritage1", e.getHeritage1());
         m.put("heritage2", e.getHeritage2());
         m.put("heritage3", e.getHeritage3());
+
+        return m;
+    }
+
+    private Map<String, Object> getCultureInfo(int contentId) {
+        var e = cultureInformationRepository.findByContent_ContentId(contentId);
+
+        if (e == null) return Map.of("type", "CULTURE");
+
+        var m = new HashMap<String, Object>();
+
+        m.put("type", "CULTURE");
+        m.put("cultureId", e.getCultureId());
+        m.put("contentTypeId", e.getContentTypeId());
+        m.put("scale", e.getScale());
+        m.put("useFee", e.getUseFee());
+        m.put("discountInfo", e.getDiscountInfo());
+        m.put("spendTime", e.getSpendTime());
+        m.put("parkingFee", e.getParkingFee());
+        m.put("infoCenter", e.getInfoCenter());
+        m.put("accomCount", e.getAccomCount());
+        m.put("useTime", e.getUseTime());
+        m.put("restDate", e.getRestDate());
+        m.put("parking", e.getParking());
+        m.put("chkBabyCarriage", e.getChkBabyCarriage());
+        m.put("chkPet", e.getChkPet());
+        m.put("chkCreditcard", e.getChkCreditcard());
+
+        return m;
+    }
+
+    private Map<String, Object> getLeportsInfo(int contentId) {
+        var e = leportsInformationRepository.findByContent_ContentId(contentId);
+
+        if (e == null) return Map.of("type", "LEPORTS");
+
+        var m = new HashMap<String, Object>();
+
+        m.put("type", "LEPORTS");
+        m.put("leportsId", e.getLeportsId());
+        m.put("contentTypeId", e.getContentTypeId());
+        m.put("openPeriod", e.getOpenPeriod());
+        m.put("reservation", e.getReservation());
+        m.put("infoCenter", e.getInfoCenter());
+        m.put("scale", e.getScale());
+        m.put("accomCount", e.getAccomCount());
+        m.put("restDate", e.getRestDate());
+        m.put("useTime", e.getUseTime());
+        m.put("useFee", e.getUseFee());
+        m.put("expAgeRange", e.getExpAgeRange());
+        m.put("parking", e.getParking());
+        m.put("parkingFee", e.getParkingFee());
+        m.put("chkBabyCarriage", e.getChkBabyCarriage());
+        m.put("chkPet", e.getChkPet());
+        m.put("chkCreditcard", e.getChkCreditcard());
+
+        return m;
+    }
+
+    private Map<String, Object> getShoppingInfo(int contentId) {
+        var e = shoppingInformationRepository.findByContent_ContentId(contentId);
+
+        if (e == null) return Map.of("type", "SHOPPING");
+
+        var m = new HashMap<String, Object>();
+
+        m.put("type", "SHOPPING");
+        m.put("shoppingId", e.getShoppingId());
+        m.put("contentTypeId", e.getContentTypeId());
+        m.put("saleItem", e.getSaleItem());
+        m.put("saleItemCost", e.getSaleItemCost());
+        m.put("fairDay", e.getFairDay());
+        m.put("openDate", e.getOpenDate());
+        m.put("shopGuide", e.getShopGuide());
+        m.put("cultureCenter", e.getCultureCenter());
+        m.put("restroom", e.getRestroom());
+        m.put("infoCenter", e.getInfoCenter());
+        m.put("scale", e.getScale());
+        m.put("restDate", e.getRestDate());
+        m.put("parking", e.getParking());
+        m.put("openTime", e.getOpenTime());
+        m.put("chkBabyCarriage", e.getChkBabyCarriage());
+        m.put("chkPet", e.getChkPet());
+        m.put("chkCreditcard", e.getChkCreditcard());
 
         return m;
     }
