@@ -43,6 +43,14 @@ public class Content {
 	@Column(name = "sigungu_code")
 	private int sigunguCode;
 
+	// v2 법정동 시도 코드 (세종이 36110이라 문자열)
+	@Column(name = "ldong_regn_cd")
+	private String ldongRegnCd;
+
+	// v2 법정동 시군구 코드
+	@Column(name = "ldong_signgu_cd")
+	private String ldongSignguCd;
+
 	@Column(name = "addr1")
 	private String addr1;
 
