@@ -4,6 +4,7 @@ import co.elastic.clients.elasticsearch._types.FieldValue;
 import co.elastic.clients.elasticsearch._types.query_dsl.*;
 import com.swyp.catsgotogedog.User.domain.entity.User;
 import com.swyp.catsgotogedog.User.repository.UserRepository;
+import com.swyp.catsgotogedog.category.service.LdongCodeService;
 import com.swyp.catsgotogedog.content.domain.entity.*;
 import com.swyp.catsgotogedog.content.domain.response.ContentResponse;
 import com.swyp.catsgotogedog.content.domain.response.RegionCodeResponse;
@@ -11,6 +12,8 @@ import com.swyp.catsgotogedog.content.repository.*;
 import com.swyp.catsgotogedog.content.repository.projection.RestDateProjection;
 import com.swyp.catsgotogedog.content.repository.projection.ViewTotalProjection;
 import com.swyp.catsgotogedog.content.repository.projection.WishCountProjection;
+import com.swyp.catsgotogedog.global.exception.CatsgotogedogException;
+import com.swyp.catsgotogedog.global.exception.ErrorCode;
 import com.swyp.catsgotogedog.review.repository.ContentReviewRepository;
 import com.swyp.catsgotogedog.review.repository.projection.AvgScoreProjection;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +45,7 @@ public class ContentSearchService {
     private final RestaurantInformationRepository restaurantInformationRepository;
     private final HashtagRepository hashtagRepository;
     private final ViewTotalRepository viewTotalRepository;
+    private final LdongCodeService ldongCodeService;
 
     public List<ContentDocument> searchByKeyword(String keyword){
         return contentElasticRepository.findByTitleContaining(keyword);
@@ -51,6 +55,8 @@ public class ContentSearchService {
     public List<ContentResponse> search(String title,
                                         String sidoCode,
                                         List<String> sigunguCode,
+                                        String ldongRegnCd,
+                                        List<String> ldongSignguCd,
                                         Integer contentTypeId,
                                         String userId) {
 
@@ -59,13 +65,21 @@ public class ContentSearchService {
         }
 
         boolean noTitle  = (title == null  || title.isBlank());
-        boolean noSidoCode  = (sidoCode == null  || sidoCode.isBlank());
-        boolean noSigunguCode = (sigunguCode == null  || sigunguCode.isEmpty());
+        // 새 지역 코드가 있으면 기존 지역 코드(sido, sigungu)는 무시
+        boolean useLdongCode = (ldongRegnCd != null && !ldongRegnCd.isBlank());
+        boolean noSidoCode  = (useLdongCode || sidoCode == null  || sidoCode.isBlank());
+        boolean noSigunguCode = (useLdongCode || sigunguCode == null  || sigunguCode.isEmpty());
         boolean noTypeId = (contentTypeId == null || contentTypeId <= 0);
+
+        List<Integer> regionContentIds = useLdongCode ? findContentIdsByLdongCode(ldongRegnCd, ldongSignguCd) : null;
+        if (regionContentIds == null && ldongSignguCd != null && !ldongSignguCd.isEmpty()) {
+            throw new CatsgotogedogException(ErrorCode.SIGUNGU_NEEDS_WITH_SIDO_CODE);
+        }
+        if (regionContentIds != null && regionContentIds.isEmpty()) return List.of();
 
         BoolQuery.Builder boolBuilder = new BoolQuery.Builder();
 
-        if (noTitle && noSidoCode && noSigunguCode && noTypeId) {
+        if (!useLdongCode && noTitle && noSidoCode && noSigunguCode && noTypeId) {
             boolBuilder.must(m -> m.matchAll(ma -> ma));
         } else {
             if (!noTitle) {
@@ -74,6 +88,11 @@ public class ContentSearchService {
                         .query(title)));
             } else {
                 boolBuilder.must(m -> m.matchAll(ma -> ma));
+            }
+
+            if (useLdongCode) {
+                boolBuilder.filter(f -> f.ids(i -> i
+                        .values(regionContentIds.stream().map(String::valueOf).toList())));
             }
 
             if (!noSidoCode) {
@@ -193,14 +212,22 @@ public class ContentSearchService {
                     int totalView = Optional.ofNullable(totalViewMap.get(id)).orElse(0);
                     int wishCnt = Optional.ofNullable(wishCntMap.get(id)).orElse(0);
 
-                    String key = content.getSidoCode() + "-" + content.getSigunguCode();
-                    RegionCodeResponse regionName = regionCache.computeIfAbsent(key, k ->
-                            getRegionName(content.getSidoCode(), content.getSigunguCode())
-                    );
+                    String key = content.getLdongRegnCd() + "-" + content.getLdongSignguCd()
+                            + "/" + content.getSidoCode() + "-" + content.getSigunguCode();
+                    RegionCodeResponse regionName = regionCache.computeIfAbsent(key, k -> getRegionName(content));
 
                     return ContentResponse.from(content, avg, wishData, regionName, hashtags, restDate, totalView, wishCnt);
                 })
                 .toList();
+    }
+
+    // 시군구를 고르지 않으면 시도 전체. 구가 있는 시를 고르면 모든 구 포함
+    private List<Integer> findContentIdsByLdongCode(String ldongRegnCd, List<String> ldongSignguCd) {
+        if (ldongSignguCd == null || ldongSignguCd.isEmpty()) {
+            return contentRepository.findIdsByLdongRegnCd(ldongRegnCd);
+        }
+        return contentRepository.findIdsByLdongSignguCds(
+                ldongRegnCd, ldongCodeService.includeDistricts(ldongRegnCd, ldongSignguCd));
     }
 
     public double getAverageScore(int contentId) {
@@ -219,15 +246,20 @@ public class ContentSearchService {
         return liked;
     }
 
-    public RegionCodeResponse getRegionName(int sidoCode, int sigunguCode){
-        RegionCode sido = regionCodeRepository.findBySidoCodeAndRegionLevel(sidoCode,1);
+    // 새 지역 코드(ldong_code)의 이름. 새 코드가 없는 장소는 기존 지역 코드의 이름
+    public RegionCodeResponse getRegionName(Content content) {
+        return ldongCodeService.findRegionName(content.getLdongRegnCd(), content.getLdongSignguCd())
+                .orElseGet(() -> getOldRegionName(content.getSidoCode(), content.getSigunguCode()));
+    }
 
-        RegionCode sigungu = regionCodeRepository.findByParentCodeAndSigunguCodeAndRegionLevel(sidoCode, sigunguCode,2);
+    private RegionCodeResponse getOldRegionName(int sidoCode, int sigunguCode) {
+        RegionCode sido = regionCodeRepository.findBySidoCodeAndRegionLevel(sidoCode, 1);
+        RegionCode sigungu = regionCodeRepository.findByParentCodeAndSigunguCodeAndRegionLevel(sidoCode, sigunguCode, 2);
 
-        String sidoName = sido.getRegionName();
-        String sigunguName = sigungu.getRegionName();
+        String sidoName = (sido != null) ? sido.getRegionName() : "";
+        String sigunguName = (sigungu != null) ? sigungu.getRegionName() : "";
 
-        return new RegionCodeResponse(sidoName,sigunguName);
+        return new RegionCodeResponse(sidoName, sigunguName);
     }
 
     public String getRestDate(int contentId) {

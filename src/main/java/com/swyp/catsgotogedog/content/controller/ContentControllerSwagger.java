@@ -48,6 +48,12 @@ public interface ContentControllerSwagger {
             @Parameter(description = "시/군/구 코드", required = false)
             @RequestParam(required = false) List<String> sigunguCode,
 
+            @Parameter(description = "새 시/도 코드 (/api/code/ldongCode의 ldongRegnCd). 보내면 기존 시/도, 시/군/구 코드는 무시", required = false)
+            @RequestParam(required = false) String ldongRegnCd,
+
+            @Parameter(description = "새 시/군/구 코드 (ldongSignguCd). ldongRegnCd와 함께 보내야 함", required = false)
+            @RequestParam(required = false) List<String> ldongSignguCd,
+
             @Parameter(description = "컨텐츠 유형 ID", required = false)
             @RequestParam(required = false) Integer contentTypeId,
 
@@ -71,7 +77,7 @@ public interface ContentControllerSwagger {
             @Parameter(hidden = true)
             @AuthenticationPrincipal String principal
     );
-  
+
     @Operation(
             summary = "찜 체크 기능",
             description = "로그인된 사용자의 해당 콘텐츠 찜 상태를 설정 또는 해제. " +
@@ -94,7 +100,7 @@ public interface ContentControllerSwagger {
             @Parameter(description = "컨텐츠 ID", required = true)
             @RequestParam int contentId
     );
-  
+
     @Operation(
             summary = "방문 여부 체크",
             description = "로그인된 사용자의 해당 콘텐츠 방문 여부를 체크 또는 해제, " +
@@ -138,21 +144,21 @@ public interface ContentControllerSwagger {
 
 
     @Operation(
-        summary = "최근 본 장소 저장",
-        description = "사용자 인증을 통해 최근 본 장소를 저장합니다.")
+            summary = "최근 본 장소 저장",
+            description = "사용자 인증을 통해 최근 본 장소를 저장합니다.")
     @SecurityRequirement(name = "bearer-key")
     @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "최근 본 장소 저장 성공"
-            , content = @Content(schema = @Schema(implementation = CatsgotogedogApiResponse.class))),
-        @ApiResponse(responseCode = "400", description = "요청 값이 누락되거나 유효하지 않음"
-            , content = @Content(schema = @Schema(implementation = CatsgotogedogApiResponse.class))),
-        @ApiResponse(responseCode = "401", description = "유효하지 않은 토큰"
-            , content = @Content(schema = @Schema(implementation = CatsgotogedogApiResponse.class)))
+            @ApiResponse(responseCode = "200", description = "최근 본 장소 저장 성공"
+                    , content = @Content(schema = @Schema(implementation = CatsgotogedogApiResponse.class))),
+            @ApiResponse(responseCode = "400", description = "요청 값이 누락되거나 유효하지 않음"
+                    , content = @Content(schema = @Schema(implementation = CatsgotogedogApiResponse.class))),
+            @ApiResponse(responseCode = "401", description = "유효하지 않은 토큰"
+                    , content = @Content(schema = @Schema(implementation = CatsgotogedogApiResponse.class)))
     })
     ResponseEntity<CatsgotogedogApiResponse<?>> lastViewedHistory(
-        @Parameter(hidden = true)
-        @AuthenticationPrincipal String userId,
-        @PathVariable int contentId
+            @Parameter(hidden = true)
+            @AuthenticationPrincipal String userId,
+            @PathVariable int contentId
     );
 
 }
