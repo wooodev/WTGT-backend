@@ -66,6 +66,9 @@ dependencies {
 	//로그인 관련
 	implementation 'org.apache.commons:commons-lang3:3.14.0'
 
+	//kafka
+	implementation 'org.springframework.kafka:spring-kafka'
+
 }
 
 tasks.named('test') {
